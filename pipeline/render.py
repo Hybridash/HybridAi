@@ -76,6 +76,10 @@ Scene types (each scene also has "lines": the narration):
   board     title, bot, seed (game = play(bot, Random(seed), trace=True)), sps (game seconds/sec or "fit", fit_end s),
             name, color, caption: replays a real boarding in games/board_rush.py (Board Rush): the plane sideways
             (door left, seats A-C, aisle, D-F), seated passengers fill in, aisle walkers white, bag-stowers amber
+  escal     title, bot, seed (game = play(bot, Random(seed), trace=True)), tps (ticks/sec or "fit", fit_end s),
+            upto (last tick shown), name, color, caption: replays a real rush in games/step_rush.py (Step Rush):
+            the escalator as two lanes of 60 steps (bottom left, top right), walkers amber, standers white,
+            the queue at each lane's foot, people off the top
   merge     title, bot, seed (game = play(bot, Random(seed), trace=True)), sps (game seconds/sec or "fit", fit_end s),
             upto (last game second shown), name, color, caption: replays a real rush hour in games/lane_drop.py
             (Lane Drop): the whole road on a thin strip (cars red when crawling), a close-up of the work zone,
@@ -1641,7 +1645,63 @@ def s_merge(d, sc, t):
     if sc.get("caption"):
         text_block(d, by + 180 * K, sc["caption"], F("body", 34 * K), DIM, a)
 
-DRAW = {"merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_sr = {}
+def escal_trace(sc):
+    k = (sc["bot"], sc["seed"])
+    if k not in _sr:
+        import random as _r
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import step_rush as S
+        _sr[k] = (S, S.play(sc["bot"], _r.Random(sc["seed"]), trace=True))
+    return _sr[k]
+
+def s_escal(d, sc, t):
+    S, g = escal_trace(sc)
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    fr = g["frames"][:sc.get("upto", len(g["frames"]))]
+    n = len(fr)
+    tps = sc.get("tps", "fit")
+    if tps == "fit":
+        tps = max(1.0, n / max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6)))
+    i = min(n - 1, int(max(0.0, t - sc["_start"] - 0.5) * tps))
+    tk, lanes, q, off = fr[i]
+    c = col(sc.get("color", "acc"))
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    card(d, (x0, y - 10, x1, y + 590 * K), EDGE, (13, 16, 21), a, r=14, w=2)
+    qw = 150 * K                      # queue area on the left
+    sx0, sx1 = x0 + 30 + qw, x1 - 30
+    cw = (sx1 - sx0) / S.LEN
+    ly, lh = y + 70 * K, 110 * K
+    d.text((x0 + 30, ly - 14), "amber = walking   white = standing", font=F("bold", 26 * K), fill=rgba(DIM, a), anchor="lb")
+    d.text((sx1, ly - 14), "bottom → top", font=F("bold", 26 * K), fill=rgba(DIM, a), anchor="rb")
+    for k, nm in ((0, "LEFT"), (1, "RIGHT")):
+        yy = ly + k * (lh + 75 * K)
+        d.rounded_rectangle([sx0, yy, sx1, yy + lh], radius=10, fill=rgba((40, 44, 54), a))
+        for s_ in range(0, S.LEN, 2):  # step lines
+            xx = sx0 + s_ * cw
+            d.line([xx, yy + 6, xx, yy + lh - 6], fill=rgba((54, 60, 72), a), width=1)
+        for s_, p in enumerate(lanes[k]):
+            if p is not None:
+                cx_, cy_, rr = sx0 + (s_ + 0.5) * cw, yy + lh / 2, max(5, cw * 0.9)
+                d.ellipse([cx_ - rr, cy_ - rr, cx_ + rr, cy_ + rr], fill=rgba(COL["amb"] if g["walk"][p] else FG, a))
+        # queue at the foot: dots stacked in a block, plus the count
+        qn = q[k]
+        for j in range(min(qn, 24)):
+            qx, qy = x0 + 30 + (j % 6) * 22 * K, yy + 14 + (j // 6) * 24 * K
+            d.ellipse([qx, qy, qx + 14 * K, qy + 14 * K], fill=rgba(RED if qn > 12 else DIM, a))
+        d.text((x0 + 30, yy + lh + 10), f"{nm} lane: {qn} in queue", font=F("bold", 30 * K), fill=rgba(RED if qn > 12 else DIM, a), anchor="lt")
+    by = ly + 2 * lh + 140 * K
+    lx, rx = x0 + 40, x1 - 40
+    d.text((lx, by), sc.get("name", sc["bot"]), font=F("black", 50 * K), fill=rgba(c, a), anchor="lt")
+    sec = tk // 2
+    d.text((rx, by), f"{sec // 60}:{sec % 60:02d}", font=F("black", 50 * K), fill=rgba(FG, a), anchor="rt")
+    d.text((lx, by + 68 * K), f"waiting {q[0] + q[1]}", font=F("bold", 38 * K), fill=rgba(RED if q[0] + q[1] > 20 else DIM, a), anchor="lt")
+    d.text((rx, by + 68 * K), f"at the top {off}", font=F("bold", 38 * K), fill=rgba(DIM, a), anchor="rt")
+    if sc.get("caption"):
+        text_block(d, by + 130 * K, sc["caption"], F("body", 34 * K), DIM, a)
+
+DRAW = {"escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
