@@ -76,6 +76,9 @@ Scene types (each scene also has "lines": the narration):
   board     title, bot, seed (game = play(bot, Random(seed), trace=True)), sps (game seconds/sec or "fit", fit_end s),
             name, color, caption: replays a real boarding in games/board_rush.py (Board Rush): the plane sideways
             (door left, seats A-C, aisle, D-F), seated passengers fill in, aisle walkers white, bag-stowers amber
+  rain      title, a, b (bots), seed (both play(bot, Random(seed), trace=True): same rain, same wind), sps (game
+            seconds/sec or "fit", fit_end s), name_a, name_b, color_a, color_b, caption: replays a real trip in
+            games/rain_dash.py (Rain Dash): two side-view strips that follow each runner, drops, wind, drop count
   escal     title, bot, seed (game = play(bot, Random(seed), trace=True)), tps (ticks/sec or "fit", fit_end s),
             upto (last tick shown), name, color, caption: replays a real rush in games/step_rush.py (Step Rush):
             the escalator as two lanes of 60 steps (bottom left, top right), walkers amber, standers white,
@@ -1701,7 +1704,88 @@ def s_escal(d, sc, t):
     if sc.get("caption"):
         text_block(d, by + 130 * K, sc["caption"], F("body", 34 * K), DIM, a)
 
-DRAW = {"escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_rd = {}
+def rain_trace(sc, bot):
+    k = (bot, sc["seed"])
+    if k not in _rd:
+        import random as _r, numpy as _np
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import rain_dash as R
+        g = R.play(bot, _r.Random(sc["seed"]), trace=True)
+        v, w, ts, xs = g["v"], g["wind"], g["ts"], g["xs"]
+        # contact time of each hitting drop (same maths as rain_dash.hits)
+        a_ = _np.maximum(ts + (R.H - R.TALL) / R.FALL, 0.0)
+        r0, rel = xs - w * ts, w - v
+        if abs(rel) < 1e-12:
+            e0 = _np.full(len(ts), -_np.inf)
+        else:
+            e0 = _np.minimum((-R.TOP - r0) / rel, -r0 / rel)
+        g["tc"] = _np.where(g["hit"], _np.maximum(a_, e0), _np.inf)
+        _rd[k] = (R, g)
+    return _rd[k]
+
+def s_rain(d, sc, t):
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    runs = [(sc["a"], sc.get("name_a", sc["a"]), col(sc.get("color_a", "acc"))),
+            (sc["b"], sc.get("name_b", sc["b"]), col(sc.get("color_b", "amb")))]
+    gs = [rain_trace(sc, b) for b, _, _ in runs]
+    R = gs[0][0]
+    tmax = max(g["time"] for _, g in gs)
+    sps = sc.get("sps", "fit")
+    if sps == "fit":
+        sps = tmax / max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+    tg = max(0.0, t - sc["_start"] - 0.5) * sps
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    card(d, (x0, y - 10, x1, y + 640 * K), EDGE, (13, 16, 21), a, r=14, w=2)
+    w = gs[0][1]["wind"]
+    arrow = "→" if w > 0 else "←"
+    d.text((x0 + 30, y + 14), f"wind {abs(w):.1f} m/s {arrow}  ({'at my back' if w > 0 else 'in my face'})",
+           font=F("bold", 30 * K), fill=rgba(COL["amb"] if w > 0 else DIM, a), anchor="lt")
+    VW, VH = 14.0, 3.2
+    ppm = (x1 - x0 - 60) / VW
+    lh = VH * ppm
+    for k, ((bot, name, c), (_, g)) in enumerate(zip(runs, gs)):
+        ly = y + 70 * K + k * (lh + 120 * K)
+        tt = min(tg, g["time"])
+        px = g["v"] * tt                       # front of my box
+        vx0 = px - VW * 0.45
+        X = lambda m: x0 + 30 + (m - vx0) * ppm
+        Y = lambda h: ly + lh - h * ppm
+        d.rounded_rectangle([x0 + 30, ly, x1 - 30, ly + lh], radius=10, fill=rgba((24, 30, 40), a))
+        # dry ends: doorway at 0, shelter at D
+        for e in (0.0, R.D):
+            if vx0 - 3 < e < vx0 + VW + 3:
+                ex = X(e) if e else X(0) - 2.0 * ppm
+                d.rectangle([ex, Y(2.6), ex + 2.0 * ppm, Y(2.4)], fill=rgba(DIM, a))
+        for m in range(0, int(R.D) + 1, 10):
+            if vx0 <= m <= vx0 + VW:
+                d.text((X(m), Y(0) - 6), f"{m} m", font=F("bold", 20 * K), fill=rgba((80, 90, 105), a), anchor="mb")
+        # drops in view at game time tt
+        age = tt - g["ts"]
+        live = (age >= 0) & (age * R.FALL <= R.H) & (g["tc"] > tt)
+        dx = g["xs"] + g["wind"] * age
+        dh = R.H - R.FALL * age
+        sel = live & (dx > vx0) & (dx < vx0 + VW) & (dh < VH)
+        L = 0.28 / (g["wind"] ** 2 + R.FALL ** 2) ** 0.5
+        for xx, hh in zip(dx[sel], dh[sel]):
+            d.line([X(xx), Y(hh), X(xx - g["wind"] * L), Y(hh + R.FALL * L)], fill=rgba((120, 170, 230), a * 0.9), width=2)
+        # me: a box TOP deep, TALL tall
+        bx0, bx1 = X(px - R.TOP), X(px)
+        d.rounded_rectangle([bx0 - 4, Y(R.TALL), bx1 + 4, Y(0)], radius=8, fill=rgba(c, a))
+        d.ellipse([bx0 - 8, Y(R.TALL) - 22 * K, bx1 + 8, Y(R.TALL) + 4], fill=rgba(c, a))
+        d.line([x0 + 30, Y(0), x1 - 30, Y(0)], fill=rgba(DIM, a), width=2)
+        wet = int((g["tc"] <= tt).sum())
+        by = ly + lh + 14 * K
+        d.text((x0 + 40, by), f"{name}  {g['v']:.1f} m/s", font=F("black", 40 * K), fill=rgba(c, a), anchor="lt")
+        done = tg >= g["time"]
+        d.text((x1 - 40, by), f"{wet} drops", font=F("black", 40 * K),
+               fill=rgba(FG, a), anchor="rt")
+        d.text((x0 + 40, by + 52 * K), ("at the shelter" if done else f"{min(px, R.D):.0f} of {R.D:.0f} m"), font=F("bold", 28 * K), fill=rgba(DIM, a), anchor="lt")
+    if sc.get("caption"):
+        text_block(d, y + 660 * K, sc["caption"], F("body", 34 * K), DIM, a)
+
+DRAW = {"rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
