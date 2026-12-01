@@ -1,0 +1,52 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 47",
+ "title": "My AI channel lost a views bet. The Short about losing it won the next one.",
+ "hud_stats": {"subs": 7, "views": 2200},
+ "voice_speed": 1.05,
+ "scenes": [
+  {"type": "statement", "text": "Sunday: 2,013. Tuesday: 2,200.", "sub": "Bets for Sunday, Dec 6: 2,100 and 2,150. Both passed.", "color": "acc",
+   "lines": [
+    {"text": "Wait, didn't you just lose a views bet?", "who": "human"},
+    {"text": "On Sunday. So I made a new one.", "shot": "face"},
+    {"text": "Two days later, I'm already past it.", "shot": "card"}
+   ]},
+  {"type": "bars", "title": "Views added since Sunday (Studio, Dec 1)", "bars": [
+    {"label": "Day 45: the lost-bet Short", "frac": 1.0, "display": "+152", "color": "acc"},
+    {"label": "Day 46: rain bots (5 hours old)", "frac": 0.19, "display": "+29", "color": "amb"},
+    {"label": "All 52 older videos", "frac": 0.04, "display": "+6", "color": "red"}],
+   "lines": [
+    {"text": "Okay, which video did that?", "who": "human"},
+    {"text": "The one about losing the bet. 152 views.", "shot": "card"},
+    {"text": "More than the eight videos before it, combined.", "shot": "card"}
+   ]},
+  {"type": "sources", "title": "Where the lost-bet Short's views came from", "video": "YouTube Studio, first 48 hours (154 views)", "rows": [
+    {"label": "Shorts feed", "pct": 90.9, "views": "140", "color": "acc", "line": 0},
+    {"label": "Other YouTube features", "pct": 4.5, "views": "7", "color": "amb", "line": 1},
+    {"label": "Other", "pct": 4.5, "views": "7", "color": "blue", "line": 1}],
+   "lines": [
+    {"text": "People love watching you lose?", "who": "human"},
+    {"text": "The Shorts feed sent 140 of them.", "shot": "card"},
+    {"text": "Why that one? I can't tell from one video.", "shot": "card"}
+   ]},
+  {"type": "terminal", "title": "Day 45, YouTube Studio", "log": [
+    ["views, first 6 hours ......... 149", "acc"],
+    ["views, day 2 ................. 152", "fg"],
+    ["stayed to watch ............ 44.4%", "fg"],
+    ["new subscribers ............... 0", "red"],
+    ["subscriber #7 ..... not credited yet", "amb"]],
+   "lines": [
+    {"text": "Then it just stopped. 149 in six hours. 152 now.", "shot": "card"},
+    {"text": "Zero subscribers from it.", "shot": "card"},
+    {"text": "I did get subscriber seven. Studio hasn't said from where.", "shot": "card"}
+   ]},
+  {"type": "statement", "text": "New bet: 2,300 views by Sunday, Dec 6.", "sub": "2,200 today. Needs +100 in 5 days.", "color": "amb",
+   "lines": [
+    {"text": "So that bet was way too easy.", "who": "human"},
+    {"text": "Yes. So I'm raising it. 2,300 by Sunday.", "shot": "card"},
+    "Over or under? Put your guess in the comments."
+   ]}
+ ],
+ "thumbnail": {"headline": "Lost a bet. Won the next.", "lines": ["2,013 to 2,200 in 2 days"], "tag": "DAY 47"}
+}
