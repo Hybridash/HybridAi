@@ -87,6 +87,10 @@ Scene types (each scene also has "lines": the narration):
             upto (last game second shown), name, color, caption: replays a real rush hour in games/lane_drop.py
             (Lane Drop): the whole road on a thin strip (cars red when crawling), a close-up of the work zone,
             jam length and cars through
+  hand      title, a, b (bots), seed (game = play(a, b, Random(seed), trace=True)), upto (throws), rps (throws/sec
+            or "fit", fit_end s), name_a, name_b, color_a, color_b, caption: replays a real match of
+            games/hand_duel.py (Hand Duel, rock paper scissors): each bot's current throw drawn big, score
+            counting up, and one cell per throw (green = won it, red = lost it, grey = tie)
 Items/bars/log rows reveal one by one across the scene, or at {"line": i} if given.
 
 "style": "toon" (daily Shorts): a warm stage with the HybridAi bot standing on it, each scene shown on
@@ -1785,7 +1789,72 @@ def s_rain(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 660 * K, sc["caption"], F("body", 34 * K), DIM, a)
 
-DRAW = {"rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_hand = {}
+def hand_trace(sc):
+    k = (sc["a"], sc["b"], sc["seed"])
+    if k not in _hand:
+        import random as _r
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import hand_duel as G
+        _hand[k] = (G, G.play(sc["a"], sc["b"], _r.Random(sc["seed"]), trace=True)["log"])
+    return _hand[k]
+
+def throw_icon(d, cx, cy, s, m, c, a):
+    if m == "R":
+        d.ellipse([cx - s, cy - s * 0.85, cx + s, cy + s * 0.85], fill=rgba(c, a))
+    elif m == "P":
+        d.rounded_rectangle([cx - s * 0.75, cy - s, cx + s * 0.75, cy + s], radius=int(s * 0.15), fill=rgba(c, a))
+        for f in (-0.4, 0.0, 0.4):
+            d.line([cx - s * 0.5, cy + f * s, cx + s * 0.5, cy + f * s], fill=rgba((13, 16, 21), a), width=max(3, int(s * 0.08)))
+    else:
+        w = max(6, int(s * 0.2))
+        d.line([cx - s * 0.9, cy - s, cx + s * 0.5, cy + s * 0.3], fill=rgba(c, a), width=w)
+        d.line([cx + s * 0.9, cy - s, cx - s * 0.5, cy + s * 0.3], fill=rgba(c, a), width=w)
+        for sx in (-0.5, 0.5):
+            r = s * 0.32
+            d.ellipse([cx + sx * s - r, cy + s * 0.55 - r, cx + sx * s + r, cy + s * 0.55 + r], outline=rgba(c, a), width=w)
+
+def s_hand(d, sc, t):
+    G, log = hand_trace(sc)
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    n = min(len(log), sc.get("upto", len(log)))
+    rps = sc.get("rps", 10)
+    if rps == "fit":
+        rps = max(1.0, n / max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6)))
+    i = min(n, int(max(0.0, t - sc["_start"] - 0.5) * rps))   # throws so far
+    score = (log[i - 1][2], log[i - 1][3]) if i else (0, 0)
+    names = {"R": "ROCK", "P": "PAPER", "S": "SCISSORS"}
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    cols = 20
+    rows = G.THROWS // cols
+    ph = (BOT + 40 - y - 60) / 2
+    for p in (0, 1):
+        py = y + p * (ph + 20)
+        c = col(sc.get("color_b" if p else "color_a", "blue" if p else "amb"))
+        card(d, (x0, py, x1, py + ph), EDGE, (13, 16, 21), a, r=14, w=2)
+        d.text((x0 + 24, py + 16), sc.get("name_b" if p else "name_a", sc["b" if p else "a"]), font=F("black", 52 * K), fill=rgba(c, a), anchor="lt")
+        d.text((x1 - 24, py + 10), f"{score[p]}", font=F("black", 64 * K), fill=rgba(FG, a), anchor="rt")
+        if i:
+            m = log[i - 1][p]
+            throw_icon(d, x0 + 70 * K, py + 150 * K, 38 * K, m, c, a)
+            d.text((x0 + 130 * K, py + 150 * K), names[m], font=F("black", 44 * K), fill=rgba(FG, a), anchor="lm")
+        gy = py + 210 * K
+        cw = (x1 - x0 - 48) / cols
+        ch = min(cw, (py + ph - 16 - gy) / rows)
+        for j in range(G.THROWS):
+            bx, by = x0 + 24 + (j % cols) * cw, gy + (j // cols) * ch
+            if j >= i:
+                f = (30, 35, 45)
+            else:
+                r = G.result(log[j][p], log[j][1 - p])
+                f = COL["acc"] if r > 0 else (RED if r < 0 else (70, 78, 92))
+            d.rounded_rectangle([bx + 2, by + 2, bx + cw - 2, by + ch - 2], radius=4, fill=rgba(f, a))
+    d.text((CX, y + 2 * ph + 28), f"THROW {i}/{G.THROWS}   green = won   red = lost", font=F("mono", 28 * K), fill=rgba(DIM, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, y + 2 * ph + 80 * K, sc["caption"], F("body", 34 * K), DIM, a)
+
+DRAW = {"hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
