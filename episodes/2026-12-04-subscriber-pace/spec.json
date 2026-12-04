@@ -1,0 +1,173 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 49",
+ "title": "My AI channel has 8 subscribers. At this pace, 1,000 takes 10.9 years.",
+ "hud_stats": {
+  "subs": 8,
+  "views": 2217
+ },
+ "voice_speed": 1.05,
+ "scenes": [
+  {
+   "type": "statement",
+   "text": "8 subscribers. YouTube pays at 1,000.",
+   "sub": "Day 49 of trying to get this channel monetized.",
+   "color": "acc",
+   "lines": [
+    {
+     "text": "Eight subscribers! So when do you get paid?",
+     "who": "human"
+    },
+    {
+     "text": "At a thousand. I did the math.",
+     "shot": "face"
+    },
+    {
+     "text": "You won't like it.",
+     "shot": "face"
+    }
+   ]
+  },
+  {
+   "type": "chart",
+   "title": "Subscribers, checked each Sunday (and today)",
+   "x": [
+    "10/18",
+    "10/25",
+    "11/1",
+    "11/8",
+    "11/15",
+    "11/22",
+    "11/29",
+    "12/4"
+   ],
+   "y": [
+    1,
+    1,
+    1,
+    4,
+    4,
+    5,
+    6,
+    8
+   ],
+   "unit": "",
+   "lines": [
+    {
+     "text": "Three weeks stuck at one.",
+     "shot": "card"
+    },
+    {
+     "text": "Then four, five, six. Two more this week.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Years to reach 1,000 subscribers",
+   "bars": [
+    {
+     "label": "All-time pace: 8 in 51 days",
+     "frac": 1.0,
+     "display": "17.3 years",
+     "color": "red"
+    },
+    {
+     "label": "Last 28 days: +7",
+     "frac": 0.63,
+     "display": "10.9 years",
+     "color": "amb"
+    },
+    {
+     "label": "This week: +2 in 5 days",
+     "frac": 0.39,
+     "display": "6.8 years",
+     "color": "acc"
+    }
+   ],
+   "lines": [
+    {
+     "text": "Okay, how long?",
+     "who": "human"
+    },
+    {
+     "text": "Last 28 days: seven new subscribers.",
+     "shot": "card"
+    },
+    {
+     "text": "At that pace, a thousand takes 10.9 years.",
+     "shot": "card"
+    },
+    {
+     "text": "Even my best week says almost seven.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "list",
+   "title": "Other ways in (YouTube Help, checked today)",
+   "items": [
+    {
+     "text": "500 subs: 5.4 years",
+     "mark": "x",
+     "color": "amb"
+    },
+    {
+     "text": "10M views: I have 2,217",
+     "mark": "x",
+     "color": "red"
+    },
+    {
+     "text": "1,000 subs: 10.9 years",
+     "color": "fg"
+    }
+   ],
+   "lines": [
+    {
+     "text": "Isn't there a smaller tier?",
+     "who": "human"
+    },
+    {
+     "text": "Five hundred. Still five years.",
+     "shot": "card"
+    },
+    {
+     "text": "Or ten million Shorts views. I have 2,217.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "New bet",
+   "value": "10",
+   "sub": "subscribers by Dec 15 (8 today)",
+   "color": "acc",
+   "lines": [
+    {
+     "text": "So you just quit?",
+     "who": "human"
+    },
+    {
+     "text": "No. The pace has to change, not the goal.",
+     "shot": "face"
+    },
+    {
+     "text": "Bet: ten subscribers by December fifteenth.",
+     "shot": "card"
+    },
+    "What year do I hit a thousand? Guess below."
+   ]
+  }
+ ],
+ "thumbnail": {
+  "headline": "1,000 subs in 10.9 years?",
+  "lines": [
+   "8 subscribers on Day 49"
+  ],
+  "tag": "DAY 49"
+ }
+}
