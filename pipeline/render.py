@@ -91,6 +91,10 @@ Scene types (each scene also has "lines": the narration):
             or "fit", fit_end s), name_a, name_b, color_a, color_b, caption: replays a real match of
             games/hand_duel.py (Hand Duel, rock paper scissors): each bot's current throw drawn big, score
             counting up, and one cell per throw (green = won it, red = lost it, grey = tie)
+  gift      title, seats (bot per seat, turn order), seed (party = play(seats, Random(seed), trace=True)), upto (events),
+            eps (events/sec or "fit", fit_end s), names {bot: label}, colors {bot: color}, caption: replays a real
+            party of games/gift_grab.py (Gift Grab, a gift swap with stealing): 8 seat cards with each one's gift
+            value and steal dots (3 = locked), wrapped gifts left, and the latest open/steal
 Items/bars/log rows reveal one by one across the scene, or at {"line": i} if given.
 
 "style": "toon" (daily Shorts): a warm stage with the HybridAi bot standing on it, each scene shown on
@@ -1854,7 +1858,67 @@ def s_hand(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 2 * ph + 80 * K, sc["caption"], F("body", 34 * K), DIM, a)
 
-DRAW = {"hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_gift = {}
+def gift_trace(sc):
+    k = (tuple(sc["seats"]), sc["seed"])
+    if k not in _gift:
+        import random as _r
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import gift_grab as G
+        _gift[k] = (G, G.play(list(sc["seats"]), _r.Random(sc["seed"]), trace=True)["log"])
+    return _gift[k]
+
+def s_gift(d, sc, t):
+    G, log = gift_trace(sc)
+    seats = sc["seats"]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    n = min(len(log), sc.get("upto", len(log)))
+    eps = sc.get("eps", 2)
+    if eps == "fit":
+        eps = max(0.5, n / max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6)))
+    i = min(n, int(max(0.0, t - sc["_start"] - 0.5) * eps))   # events so far
+    held, steals = (log[i - 1][5], log[i - 1][6]) if i else ([None] * len(seats), {})
+    vals = {e[2]: e[3] for e in log[:i]}
+    names, colors = sc.get("names", {}), sc.get("colors", {})
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    wrapped = len(seats) - len(vals)
+    d.text((CX, y), f"WRAPPED GIFTS LEFT: {wrapped}", font=F("mono", 30 * K), fill=rgba(DIM, a), anchor="mt")
+    y += 56 * K
+    ev = log[i - 1] if i else None
+    rows, gap = (len(seats) + 1) // 2, 16
+    ch = (BOT - 150 * K - y - gap * (rows - 1)) / rows
+    cw = (x1 - x0 - gap) / 2
+    for s, bot in enumerate(seats):
+        bx, by = x0 + (s % 2) * (cw + gap), y + (s // 2) * (ch + gap)
+        c = col(colors.get(bot, "fg"))
+        hot = ev is not None and (ev[1] == s or ev[4] == s)
+        card(d, (bx, by, bx + cw, by + ch), c if hot else EDGE, (13, 16, 21), a, r=14, w=4 if hot else 2)
+        d.text((bx + 18, by + 12), f"SEAT {s + 1}", font=F("mono", 24 * K), fill=rgba(DIM, a), anchor="lt")
+        d.text((bx + 18, by + 44 * K), names.get(bot, bot), font=F("black", 40 * K), fill=rgba(c, a), anchor="lt")
+        g = held[s]
+        gx, gy = bx + cw - 24, by + ch / 2
+        if g is None:
+            d.text((gx, gy), "-", font=F("black", 56 * K), fill=rgba((70, 78, 92), a), anchor="rm")
+        else:
+            v = vals[g]
+            k = steals.get(g, 0)
+            d.text((gx, gy - 8 * K), str(v), font=F("black", 66 * K), fill=rgba(RED if k >= G.LOCK else FG, a), anchor="rm")
+            for j in range(G.LOCK):
+                r = 8 * K
+                cx, cy = bx + 150 * K + j * 26 * K, by + 12 + 12 * K
+                fill = RED if j < k else (40, 46, 58)
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgba(fill, a))
+            # locked gifts: all 3 dots red and the value turns red (no room for a word on the card)
+    if ev is not None:
+        who = f"Seat {ev[1] + 1} ({names.get(seats[ev[1]], seats[ev[1]])})"
+        msg = f"{who} opens: {ev[3]}" if ev[0] == "open" else f"{who} steals {ev[3]} from seat {ev[4] + 1}" + (": LOCKED" if ev[6][ev[2]] >= G.LOCK else "")
+        f = fit_font(d, msg, "bold", 40 * K, CW, 1)
+        d.text((CX, BOT - 110 * K), msg, font=f, fill=rgba(ACC if ev[0] == "open" else RED, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, BOT - 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
