@@ -18,6 +18,9 @@ Scene types (each scene also has "lines": the narration):
             in turn; earlier ones stack below it with their note (e.g. a % share)
   game      title, bot, seed, tps (ticks/sec, default 30), tail (only replay the last N walls),
             caption: replays a real game of games/gap_runner.py (Gap Runner), drawn live
+  heat      title, a, b (bots), seed (day = play(bot, 1, seed, trace=True)), from, upto (hours of day), keys
+            ([[sec into scene, hour], ...] clock sync), mark, mark_label, name_a/b, color_a/b, tmin, tmax:
+            replays one real day of games/heat_dial.py (Heat Dial): indoor temp lines, furnace on/off, fuel hours
   maze      title, bot (random|hand|memory), seed, loops, sps (steps/sec), trail, caption,
             banner, banner_at: replays a real run of games/maze_bots.py (exit = green cell)
   dice      title, bot, seed, rps (rolls/sec, default 1.2), caption: replays one real turn of
@@ -1918,7 +1921,76 @@ def s_gift(d, sc, t):
     if sc.get("caption"):
         text_block(d, BOT - 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_heat = {}
+def heat_trace(sc, bot):
+    k = (bot, sc["seed"])
+    if k not in _heat:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import heat_dial as HD
+        r = HD.play(bot, 1, sc["seed"], trace=True)
+        _heat[k] = (HD, {"T": r["T"][0], "on": r["on"][0], "out": r["out"][0]})
+    return _heat[k]
+
+def s_heat(d, sc, t):
+    """One real day of games/heat_dial.py: indoor temperature of two bots, minute by minute."""
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    runs = [(sc["a"], sc.get("name_a", sc["a"]), col(sc.get("color_a", "acc"))),
+            (sc["b"], sc.get("name_b", sc["b"]), col(sc.get("color_b", "red")))]
+    gs = [heat_trace(sc, b)[1] for b, _, _ in runs]
+    HD = heat_trace(sc, runs[0][0])[0]
+    h0, h1 = sc.get("from", 16.0), sc.get("upto", 22.0)
+    span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.4))
+    hn = h0 + (h1 - h0) * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span)
+    if sc.get("keys"):   # [[seconds into the scene, hour of day], ...] to sync the clock with the narration
+        import numpy as _np
+        ks = sc["keys"]
+        hn = float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    card(d, (x0, y - 10, x1, y + 560 * K), EDGE, (13, 16, 21), a, r=14, w=2)
+    hh, mm = int(hn) % 24, int(round((hn % 1) * 60)) % 60
+    clock = f"{(hh - 1) % 12 + 1}:{mm:02d} {'PM' if hh >= 12 else 'AM'}"
+    d.text((x0 + 30, y + 16), clock, font=F("black", 46 * K), fill=rgba(FG, a), anchor="lt")
+    i_now = int(hn * 60)
+    d.text((x1 - 30, y + 24), f"outside {gs[0]['out'][min(i_now, 1439)]:.0f}°F", font=F("bold", 32 * K),
+           fill=rgba(DIM, a), anchor="rt")
+    lo, hi = sc.get("tmin", 50.0), sc.get("tmax", 80.0)
+    px0, px1 = x0 + 110, x1 - 30
+    py0, py1 = y + 80 * K, y + 360 * K
+    X = lambda h: px0 + (h - h0) / (h1 - h0) * (px1 - px0)
+    Y = lambda T: py1 - (min(max(T, lo), hi) - lo) / (hi - lo) * (py1 - py0)
+    for T in range(int(lo), int(hi) + 1, 10):
+        d.line([px0, Y(T), px1, Y(T)], fill=rgba((40, 48, 60), a), width=1)
+        d.text((px0 - 14, Y(T)), f"{T}°", font=F("bold", 24 * K), fill=rgba((90, 100, 115), a), anchor="rm")
+    for T, lab in ((HD.COMFY, "68° comfy"),):
+        for xx in range(int(px0), int(px1), 24):
+            d.line([xx, Y(T), xx + 12, Y(T)], fill=rgba(DIM, a), width=2)
+        d.text((px1, Y(T) - 6), lab, font=F("bold", 22 * K), fill=rgba(DIM, a), anchor="rb")
+    if h0 <= sc.get("mark", 18.0) <= h1:
+        mx = X(sc.get("mark", 18.0))
+        d.line([mx, py0, mx, py1], fill=rgba((70, 80, 95), a), width=2)
+        d.text((mx + 8, py0), sc.get("mark_label", "home"), font=F("bold", 22 * K), fill=rgba(DIM, a), anchor="lt")
+    for h in range(int(h0), int(h1) + 1, 2):
+        d.text((X(h), py1 + 10), f"{(h - 1) % 12 + 1}{'pm' if h % 24 >= 12 else 'am'}", font=F("bold", 22 * K),
+               fill=rgba((90, 100, 115), a), anchor="mt")
+    for k, ((bot, name, c), g) in reversed(list(enumerate(zip(runs, gs)))):
+        i0, i1 = int(h0 * 60), max(int(h0 * 60) + 1, min(i_now, 1439))
+        pts = [(X(i / 60), Y(g["T"][i])) for i in range(i0, i1 + 1, 2)]
+        if len(pts) > 1:
+            d.line(pts, fill=rgba(c, a), width=(4 if k == 0 else 10), joint="curve")
+        Tn = g["T"][i1]
+        d.ellipse([pts[-1][0] - 9, pts[-1][1] - 9, pts[-1][0] + 9, pts[-1][1] + 9], fill=rgba(c, a))
+        by = py1 + 50 * K + k * 66 * K
+        fuel = g["on"][int(h0 * 60):i1 + 1].sum() / 60.0   # furnace hours since the replay starts
+        flame = "on" if g["on"][i1] else "off"
+        d.text((x0 + 40, by), f"{name}", font=F("black", 38 * K), fill=rgba(c, a), anchor="lt")
+        d.text((x0 + 40 + 230 * K, by + 6), f"{Tn:.0f}°F  furnace {flame}", font=F("bold", 30 * K),
+               fill=rgba(COL["amb"] if flame == "on" else DIM, a), anchor="lt")
+        d.text((x1 - 40, by + 6), f"{fuel:.1f} h", font=F("black", 34 * K), fill=rgba(FG, a), anchor="rt")
+    if sc.get("caption"):
+        text_block(d, y + 580 * K, sc["caption"], F("body", 34 * K), DIM, a)
+
+DRAW = {"heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
