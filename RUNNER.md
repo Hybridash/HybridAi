@@ -9,6 +9,7 @@ Layout (already set up, reuse it):
 - Fonts are bundled in `pipeline/fonts/`.
 
 Before building, make sure VoiceStudio is running: `curl -s localhost:3900/engines/tts` should answer. If it doesn't, run `open -a VoiceStudio`, wait about 30 seconds, and check again.
+If `open -a VoiceStudio` says it can't find the app (2026-12-10: `/Applications/VoiceStudio.app` is a link to `/Volumes/SharkSeek/MacMoved/VoiceStudio.app`, which no longer exists), start the backend directly: `cd /Volumes/SharkSeek/VoiceStudio/runtime/project && nohup .venv/bin/python backend/main.py > /tmp/voicestudio.log 2>&1 &`. It answers on :3900 in about 1-2 minutes (first a 503 'still starting' while PyTorch loads).
 
 Commits are authored as Hybridash: `git -c user.name=Hybridash -c user.email=286233097+Hybridash@users.noreply.github.com commit ...`, with no AI co-author or attribution lines.
 
