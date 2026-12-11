@@ -18,6 +18,9 @@ Scene types (each scene also has "lines": the narration):
             in turn; earlier ones stack below it with their note (e.g. a % share)
   game      title, bot, seed, tps (ticks/sec, default 30), tail (only replay the last N walls),
             caption: replays a real game of games/gap_runner.py (Gap Runner), drawn live
+  pop       title, seed, bag (index of the bag in play(bot, bag+1, seed)), upto (game seconds), keys ([[sec into
+            scene, game sec], ...]), marks: [{bot, name, color}]: replays one real bag of games/pop_stop.py (Pop Stop):
+            300 kernels (grey unpopped, white popped, brown burnt), pops-per-second strip, each bot's stop line + score
   heat      title, a, b (bots), seed (day = play(bot, 1, seed, trace=True)), from, upto (hours of day), keys
             ([[sec into scene, hour], ...] clock sync), mark, mark_label, name_a/b, color_a/b, tmin, tmax:
             replays one real day of games/heat_dial.py (Heat Dial): indoor temp lines, furnace on/off, fuel hours
@@ -1990,7 +1993,77 @@ def s_heat(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 580 * K, sc["caption"], F("body", 34 * K), DIM, a)
 
-DRAW = {"heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_pop = {}
+def pop_trace(sc):
+    k = (sc["seed"], sc["bag"])
+    if k not in _pop:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import pop_stop as PS
+        r = {b: PS.play(b, sc["bag"] + 1, sc["seed"], trace=True)[-1] for b in PS.BOTS}
+        _pop[k] = (PS, r)
+    return _pop[k]
+
+def s_pop(d, sc, t):
+    """One real bag of games/pop_stop.py: kernels pop and burn as the microwave runs; bots' stop lines."""
+    import numpy as _np
+    PS, r = pop_trace(sc)
+    w, _, _, _, _, (pt, ps) = r["button"]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    upto = sc.get("upto", 170.0)
+    span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.2))
+    tn = upto * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        tn = float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    d.text((x0 + 10, y), f"{int(tn) // 60}:{int(tn) % 60:02d}", font=F("black", 64 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((x1 - 10, y + 14), f"{w:,.0f} W microwave", font=F("bold", 34 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 96 * K
+    cols, rows = 25, 12
+    cell = (x1 - x0) / cols
+    for i in range(PS.N):
+        cx, cy = x0 + (i % cols + 0.5) * cell, y + (i // cols + 0.5) * cell
+        popped = pt[i] < tn
+        if not popped:
+            c, rr = (95, 88, 60), cell * 0.18
+        elif tn - pt[i] > ps[i]:
+            c, rr = (120, 70, 35), cell * 0.38
+        else:
+            c, rr = (250, 244, 225), cell * 0.40
+        if popped and pt[i] > tn - 0.25:
+            rr *= 1.25          # just popped
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=rgba(c, a))
+    y += rows * cell + 24 * K
+    popped = pt < tn
+    burnt = popped & (tn - pt > ps)
+    d.text((x0 + 10, y), f"good {int(popped.sum() - burnt.sum())}", font=F("black", 40 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((CX, y), f"burnt {int(burnt.sum())}", font=F("black", 40 * K), fill=rgba((200, 120, 70), a), anchor="mt")
+    d.text((x1 - 10, y), f"unpopped {int((~popped).sum())}", font=F("black", 40 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 70 * K
+    # pops per second strip
+    h = 110 * K
+    X = lambda s: x0 + s / upto * (x1 - x0)
+    cnt = _np.histogram(pt[_np.isfinite(pt)], bins=int(upto), range=(0, upto))[0]
+    mx = max(1, cnt.max())
+    for sec in range(int(min(tn, upto))):
+        bh = cnt[sec] / mx * h
+        d.rectangle([X(sec), y + h - bh, X(sec + 1) - 1, y + h], fill=rgba((150, 160, 175), a))
+    d.line([X(tn), y - 6, X(tn), y + h + 6], fill=rgba(ACC, a), width=3)
+    d.text((x0, y + h + 8), "pops per second", font=F("bold", 22 * K), fill=rgba((90, 100, 115), a), anchor="lt")
+    for j, m in enumerate(sc.get("marks", [])):
+        _, st, good, bur, _ = r[m["bot"]][:5]
+        if tn < st:
+            continue
+        c = col(m.get("color", "acc"))
+        d.line([X(st), y - 10, X(st), y + h], fill=rgba(c, a), width=5)
+        msg = f"{m['name']} stops at {int(st) // 60}:{int(st) % 60:02d}: {good} good, {bur} burnt"
+        f = fit_font(d, msg, "bold", 36 * K, CW, 1)
+        d.text((CX, y + h + 50 * K + j * 54 * K), msg, font=f, fill=rgba(c, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, BOT - 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
