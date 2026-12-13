@@ -21,6 +21,10 @@ Scene types (each scene also has "lines": the narration):
   pop       title, seed, bag (index of the bag in play(bot, bag+1, seed)), upto (game seconds), keys ([[sec into
             scene, game sec], ...]), marks: [{bot, name, color}]: replays one real bag of games/pop_stop.py (Pop Stop):
             300 kernels (grey unpopped, white popped, brown burnt), pops-per-second strip, each bot's stop line + score
+  flat      title, seed, hunt (index: play(bot, hunt+1, seed, trace=True)[-1]), upto (apartments shown), keys
+            ([[sec into scene, shown], ...]), look (shade the first N: the 37% rule's look-only part), marks:
+            [{bot, name, color}]: replays one real hunt of games/flat_hunt.py (Flat Hunt): 20 apartment cards
+            revealed in order (score 1-100), each bot's pick ringed in its color, the best one green at the end
   heat      title, a, b (bots), seed (day = play(bot, 1, seed, trace=True)), from, upto (hours of day), keys
             ([[sec into scene, hour], ...] clock sync), mark, mark_label, name_a/b, color_a/b, tmin, tmax:
             replays one real day of games/heat_dial.py (Heat Dial): indoor temp lines, furnace on/off, fuel hours
@@ -2065,7 +2069,80 @@ def s_pop(d, sc, t):
     if sc.get("caption"):
         text_block(d, BOT - 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_flat = {}
+def flat_trace(sc):
+    k = (sc["seed"], sc["hunt"])
+    if k not in _flat:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import flat_hunt as FH
+        r = {b: FH.play(b, sc["hunt"] + 1, sc["seed"], trace=True)[-1] for b in FH.BOTS}
+        _flat[k] = (FH, r)
+    return _flat[k]
+
+def s_flat(d, sc, t):
+    """One real hunt of games/flat_hunt.py: 20 apartments revealed in order; each bot's pick gets a ring."""
+    import numpy as _np
+    FH, r = flat_trace(sc)
+    f = r["first"][3]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    upto = sc.get("upto", FH.N)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        n = int(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    else:
+        span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+        n = int(upto * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span))
+    n = max(0, min(upto, n))
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    look = sc.get("look", 0)
+    ncol, gap = 4, 14
+    rows = (FH.N + ncol - 1) // ncol
+    marks = sc.get("marks", [])
+    ch = min(230 * K, (BOT - 80 * K - len(marks) * 54 * K - y - gap * (rows - 1)) / rows)
+    cw = (x1 - x0 - gap * (ncol - 1)) / ncol
+    best = max(f)
+    picks = {}
+    for m in marks:
+        i = r[m["bot"]][4]
+        picks.setdefault(i, []).append(m)
+    for i in range(FH.N):
+        bx, by = x0 + (i % ncol) * (cw + gap), y + (i // ncol) * (ch + gap)
+        shown = i < n
+        fill = (34, 42, 70) if (i < look) else (13, 16, 21)
+        edge, w = EDGE, 2
+        ms = [m for m in picks.get(i, []) if shown]
+        if ms:
+            edge, w = col(ms[0].get("color", "acc")), 7
+        card(d, (bx, by, bx + cw, by + ch), edge, fill, a, r=14, w=w)
+        d.text((bx + 12, by + 8), f"#{i + 1}", font=F("mono", 22 * K), fill=rgba(DIM, a), anchor="lt")
+        if shown:
+            v = f[i]
+            c = ACC if (v == best and n >= FH.N) else FG
+            d.text((bx + cw / 2, by + ch / 2 + 8 * K), str(v), font=F("black", 72 * K), fill=rgba(c, a), anchor="mm")
+        else:
+            d.text((bx + cw / 2, by + ch / 2 + 8 * K), "?", font=F("black", 48 * K), fill=rgba((60, 68, 82), a), anchor="mm")
+        if len(ms) > 1:
+            for j, m in enumerate(ms[1:]):
+                rr = 9 * K
+                cx, cy = bx + cw - 18 - j * 24 * K, by + 18
+                d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=rgba(col(m.get("color", "acc")), a))
+    y += rows * (ch + gap) + 6 * K
+    if look:
+        d.text((x0, y), f"Blue #1-#{look}: the 37% rule only looks", font=F("bold", 32 * K), fill=rgba((110, 125, 160), a), anchor="lt")
+    y += 44 * K
+    for j, m in enumerate(marks):
+        sc_, _, stuck, _, i = r[m["bot"]]
+        if n <= i:
+            continue
+        c = col(m.get("color", "acc"))
+        msg = f"{m['name']}: takes #{i + 1}, score {sc_}" + (" (stuck with the last)" if stuck else "")
+        ff = fit_font(d, msg, "bold", 36 * K, CW, 1)
+        d.text((CX, y + j * 54 * K), msg, font=ff, fill=rgba(c, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, BOT - 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
