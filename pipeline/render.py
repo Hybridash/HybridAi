@@ -11,7 +11,7 @@ Scene types (each scene also has "lines": the narration):
   list      title, items: [str | {text, mark: x|check, color}]
   bars      title, bars: [{label, frac (0-1), display}]
   terminal  title, log: [[text, color]]
-  chart     title, x: [labels], y: [numbers], unit, point_colors: [color per point] (bigger dots),
+  chart     title, x: [labels], y: [numbers], unit, ymin (optional axis floor), point_colors: [color per point] (bigger dots),
             legend: [[label, color]] drawn under the axis
   statement text, color, sub
   search    title, queries: [{q, note, line}], result: the YouTube search bar types each query
@@ -347,9 +347,10 @@ def s_chart(d, sc, t):
     a = ease((t - sc["_start"]) / 0.5)
     x0, x1 = CX - CW / 2 + 60, CX + CW / 2
     y0, y1 = y + 20, BOT - 60
-    top = max(ys) * 1.15 or 1
+    lo = float(sc.get("ymin", 0))   # optional axis floor, so small changes on a big total show
+    top = lo + (max(ys) - lo) * 1.15 or 1
     d.line([(x0, y1), (x1, y1)], fill=rgba(EDGE, a), width=3)
-    pts = [(x0 + (x1 - x0) * i / max(1, len(ys) - 1), y1 - (y1 - y0) * v / top) for i, v in enumerate(ys)]
+    pts = [(x0 + (x1 - x0) * i / max(1, len(ys) - 1), y1 - (y1 - y0) * (v - lo) / (top - lo)) for i, v in enumerate(ys)]
     prog = ease((t - sc["_start"] - 0.3) / max(1.0, (sc["_end"] - sc["_start"]) * 0.6))
     upto = prog * (len(pts) - 1)
     drawn = [pts[0]]
@@ -1892,11 +1893,12 @@ def s_gift(d, sc, t):
     d.text((CX, y), f"WRAPPED GIFTS LEFT: {wrapped}", font=F("mono", 30 * K), fill=rgba(DIM, a), anchor="mt")
     y += 56 * K
     ev = log[i - 1] if i else None
-    rows, gap = (len(seats) + 1) // 2, 16
+    ncol, gap = (2 if SHORT else 4), 16   # 16:9 has room for 4 columns, not 4 rows
+    rows = (len(seats) + ncol - 1) // ncol
     ch = (BOT - 150 * K - y - gap * (rows - 1)) / rows
-    cw = (x1 - x0 - gap) / 2
+    cw = (x1 - x0 - gap * (ncol - 1)) / ncol
     for s, bot in enumerate(seats):
-        bx, by = x0 + (s % 2) * (cw + gap), y + (s // 2) * (ch + gap)
+        bx, by = x0 + (s % ncol) * (cw + gap), y + (s // ncol) * (ch + gap)
         c = col(colors.get(bot, "fg"))
         hot = ev is not None and (ev[1] == s or ev[4] == s)
         card(d, (bx, by, bx + cw, by + ch), c if hot else EDGE, (13, 16, 21), a, r=14, w=4 if hot else 2)
