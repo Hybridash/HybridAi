@@ -101,6 +101,10 @@ Scene types (each scene also has "lines": the narration):
             or "fit", fit_end s), name_a, name_b, color_a, color_b, caption: replays a real match of
             games/hand_duel.py (Hand Duel, rock paper scissors): each bot's current throw drawn big, score
             counting up, and one cell per throw (green = won it, red = lost it, grey = tie)
+  snow      title, a, b (bots; a on the left), seed (game = play(a, b, Random(seed), trace=True)), upto (game s),
+            keys ([[sec into scene, game sec], ...]), name_a, name_b, color_a, color_b, caption: replays a real
+            snowball fight of games/snow_fort.py (Snow Fort): side view, walls of blocks, balls in flight, HIT/WALL/miss,
+            each player's action, balls, wall and hits taken
   gift      title, seats (bot per seat, turn order), seed (party = play(seats, Random(seed), trace=True)), upto (events),
             eps (events/sec or "fit", fit_end s), names {bot: label}, colors {bot: color}, caption: replays a real
             party of games/gift_grab.py (Gift Grab, a gift swap with stealing): 8 seat cards with each one's gift
@@ -2142,7 +2146,98 @@ def s_flat(d, sc, t):
     if sc.get("caption"):
         text_block(d, BOT - 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_snow = {}
+def snow_trace(sc):
+    k = (sc["a"], sc["b"], sc["seed"])
+    if k not in _snow:
+        import random as _r
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import snow_fort as G
+        r = G.play(sc["a"], sc["b"], _r.Random(sc["seed"]), trace=True)
+        log = r[4]
+        st = [(e[0], e[2]) for e in log if e[1] == "state"]
+        throws = [(e[0], e[2]) for e in log if e[1] == "throw"]
+        lands = [(e[0], e[1], e[2]) for e in log if isinstance(e[1], int)]
+        _snow[k] = (G, r, st, throws, lands)
+    return _snow[k]
+
+def snow_kid(d, x, gy, s, crouch, c, a, face):
+    """A round kid in a hat: body, head, hat; crouched = squashed low."""
+    bh = s * (0.55 if crouch else 1.0)
+    d.rounded_rectangle([x - s * 0.42, gy - bh, x + s * 0.42, gy], radius=int(s * 0.2), fill=rgba(c, a))
+    hr = s * 0.3
+    hy = gy - bh - hr * 0.9
+    d.ellipse([x - hr, hy - hr, x + hr, hy + hr], fill=rgba((235, 205, 175), a))
+    d.pieslice([x - hr, hy - hr * 1.25, x + hr, hy + hr * 0.75], 180, 360, fill=rgba(c, a))
+    ex = x + face * hr * 0.4
+    d.ellipse([ex - 4, hy - 2, ex + 4, hy + 6], fill=rgba((20, 22, 28), a))
+
+def s_snow(d, sc, t):
+    """One real game of games/snow_fort.py: side view, two players, walls, snowballs in flight."""
+    import numpy as _np
+    G, r, st, throws, lands = snow_trace(sc)
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    end = sc.get("upto", st[-1][0])
+    span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+    gt = end * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        gt = float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    i = max(0, min(len(st) - 1, int(round(gt / G.DT)) - 1))
+    state = st[i][1]
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    names = [sc.get("name_a", sc["a"]), sc.get("name_b", sc["b"])]
+    cs = [col(sc.get("color_a", "amb")), col(sc.get("color_b", "blue"))]
+    d.text((x0 + 10, y), f"{int(gt) // 60}:{int(gt) % 60:02d}", font=F("black", 60 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((x1 - 10, y + 12), f"{abs(state[1][0] - state[0][0]):.0f} m apart", font=F("bold", 34 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 90 * K
+    fh = 470 * K
+    card(d, (x0, y, x1, y + fh), EDGE, (16, 24, 36), a, r=14, w=2)
+    gy = y + fh - 50 * K
+    d.rectangle([x0 + 3, gy, x1 - 3, y + fh - 3], fill=rgba((225, 235, 245), a))
+    X = lambda m: x0 + 70 * K + m / G.START * (x1 - x0 - 140 * K)
+    s = 160 * K
+    bw, bh = 44 * K, 38 * K
+    for p in (0, 1):
+        px, act, balls, wall, wx, hits = state[p]
+        face = 1 if p == 0 else -1
+        if wall > 0:
+            wxp = X(wx) + face * 82 * K
+            for b in range(wall):
+                d.rectangle([wxp - bw / 2, gy - (b + 1) * bh, wxp + bw / 2, gy - b * bh - 2], fill=rgba((245, 250, 255), a), outline=rgba((170, 190, 210), a))
+        snow_kid(d, X(px), gy, s, act in G.CROUCH, cs[p], a, face)
+    for (tt, p) in throws:            # balls in the air
+        if tt <= gt < tt + 0.5:
+            f = (gt - tt) / 0.5
+            sx = X(state[p][0]); ex = X(state[1 - p][0])
+            bx = sx + (ex - sx) * f
+            by = gy - s * 1.1 - math.sin(f * math.pi) * 90 * K
+            rr = 14 * K
+            d.ellipse([bx - rr, by - rr, bx + rr, by + rr], fill=rgba((255, 255, 255), a), outline=rgba((150, 170, 190), a))
+    for (tt, p, res) in lands:        # flash what happened for 0.6 s
+        if tt <= gt < tt + 0.6:
+            msg, c = {"hit": ("HIT!", RED), "wall": ("WALL", (200, 220, 240)), "miss": ("miss", DIM)}[res]
+            d.text((X(state[p][0]), y + 20 * K), msg, font=F("black", 48 * K), fill=rgba(c, a), anchor="mt")
+    y += fh + 20 * K
+    acts = {"make": "packing a snowball", "build": "building the wall", "throw": "throwing", "step": "walking in", None: ""}
+    for p in (0, 1):
+        px, act, balls, wall, wx, hits = state[p]
+        rh = 120 * K
+        card(d, (x0, y, x1, y + rh), EDGE, (13, 16, 21), a, r=14, w=2)
+        d.text((x0 + 22, y + 14), names[p], font=F("black", 46 * K), fill=rgba(cs[p], a), anchor="lt")
+        d.text((x0 + 22, y + 70 * K), f"{acts.get(act, '')}  ·  {balls} ball{'s' if balls != 1 else ''}  ·  wall {wall}", font=F("bold", 30 * K), fill=rgba(DIM, a), anchor="lt")
+        for h in range(G.HITS):     # hits taken: red dots fill in
+            hx = x1 - 30 * K - h * 46 * K
+            rr = 16 * K
+            filled = h < hits
+            d.ellipse([hx - rr, y + 40 * K - rr, hx + rr, y + 40 * K + rr], fill=rgba(RED if filled else (40, 46, 58), a))
+        d.text((x1 - 22, y + 76 * K), "hits taken", font=F("bold", 24 * K), fill=rgba(DIM, a), anchor="rt")
+        y += rh + 14 * K
+    if sc.get("caption"):
+        text_block(d, y + 10 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
