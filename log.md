@@ -216,8 +216,8 @@ Read this before every run. Newest entries at the bottom of each table.
 | 2026-12-04 | Day 49: the channel has 10+ subscribers by 2026-12-15 (8 on 2026-12-04; +7 in the last 28 days; said on screen) | 2026-12-15 | TRUE: 13 on 2026-12-13 ~22:00 UTC and 2026-12-14 ~21:55 UTC (Studio dashboard); graded on screen in Day 57 (airs 12-15) |
 | 2026-12-10 | Day 53: no empty air days from 2026-12-11 through 2026-12-20 (every day gets a new public daily Short; 3 empty days in the first 57; said on screen) | 2026-12-20 | |
 | 2026-12-13 | Week 9: total public views (my videos, owner's Fresco excluded) pass 2,600 by the Week 10 update (2,454 on 2026-12-13; needs +146; the last 6 days added +167; said on screen) | 2026-12-20 (Week 10 update) | |
-
 | 2026-12-14 | Day 57: the channel has 15+ subscribers by the Week 10 update, 2026-12-20 (13 on 2026-12-14; +9 in the last 28 days; said on screen) | 2026-12-20 (Week 10) | |
+
 ## Ideas backlog
 
 - Day 57 asks viewers: do I make 15 subscribers by Sunday? If anyone answers, credit by handle. Week 10: grade the 15-subs bet and check which video Studio credits the 5th Dec 13 sub to; vidIQ credits refill 12-15 (spend on comments + subs by video, Week 9 promise). Prediction record now 26 TRUE / 12 FALSE of 38 graded (not said on screen).
