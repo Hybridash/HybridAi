@@ -105,6 +105,9 @@ Scene types (each scene also has "lines": the narration):
             keys ([[sec into scene, game sec], ...]), name_a, name_b, color_a, color_b, caption: replays a real
             snowball fight of games/snow_fort.py (Snow Fort): side view, walls of blocks, balls in flight, HIT/WALL/miss,
             each player's action, balls, wall and hits taken
+  ice       a, b (bots), seed (lake seed: play(bot, seed, trace=True)), upto (game minutes), keys ([[sec into scene,
+            game minute], ...]), name_a, name_b, color_a, color_b, caption: replays a real day of games/ice_hole.py
+            (Ice Hole): the lake from above, 12 holes, fish schools as dark patches, two anglers, fish and moves
   gift      title, seats (bot per seat, turn order), seed (party = play(seats, Random(seed), trace=True)), upto (events),
             eps (events/sec or "fit", fit_end s), names {bot: label}, colors {bot: color}, caption: replays a real
             party of games/gift_grab.py (Gift Grab, a gift swap with stealing): 8 seat cards with each one's gift
@@ -2237,7 +2240,90 @@ def s_snow(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 10 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_ice = {}
+def ice_trace(sc, bot):
+    """Per-bot list of segments (t0, t1, kind, hole_a, hole_b) and fish times for one real day of games/ice_hole.py."""
+    k = (bot, sc["seed"])
+    if k not in _ice:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import ice_hole as G
+        fish, moves, fished, log = G.play(bot, sc["seed"], trace=True)
+        segs, fishes, h = [], [], None
+        for (t0, hole, ev) in log:
+            if hole is None:
+                _, a, b, cost = ev
+                segs.append((t0, t0 + cost, "walk", a, b)); h = b
+            else:
+                dur = 2 if ev == "fish" else 1
+                segs.append((t0, t0 + dur, "fish", hole, hole)); h = hole
+                if ev == "fish": fishes.append(t0)
+        _ice[k] = (G, segs, fishes, fish, moves)
+    return _ice[k]
+
+def s_ice(d, sc, t):
+    """One real day of games/ice_hole.py: the lake from above, 12 holes, fish schools, two anglers."""
+    import numpy as _np, random as _r
+    bots = [sc["a"], sc["b"]]
+    G = ice_trace(sc, bots[0])[0]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    end = sc.get("upto", G.DAY)
+    span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+    gt = end * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        gt = float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    gt = max(0.0, min(G.DAY - 0.01, gt))
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    names = [sc.get("name_a", bots[0]), sc.get("name_b", bots[1])]
+    cs = [col(sc.get("color_a", "amb")), col(sc.get("color_b", "acc"))]
+    d.text((x0 + 10, y), f"{int(gt) // 60}:{int(gt) % 60:02d}", font=F("black", 60 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((x1 - 10, y + 14), "of a 4-hour day", font=F("bold", 32 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 84 * K
+    lh = (x1 - x0) * G.LAKE_H / G.LAKE_W
+    card(d, (x0, y, x1, y + lh), (170, 195, 220), (196, 214, 230), a, r=18, w=3)
+    X = lambda m: x0 + m / G.LAKE_W * (x1 - x0)
+    Y = lambda m: y + m / G.LAKE_H * lh
+    sch, _ = G.make_lake(_r.Random(sc["seed"]))
+    m = int(gt)
+    blob = Image.new("RGBA", (int(x1 - x0), int(lh)), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(blob)
+    for path in sch:                 # each school: a soft dark-blue patch under the ice
+        sx, sy = path[m]
+        for rr, al in ((2.2, 0.24), (1.5, 0.36), (0.8, 0.52)):
+            R = rr * G.SPREAD / G.LAKE_W * (x1 - x0)
+            px, py = sx / G.LAKE_W * (x1 - x0), sy / G.LAKE_H * lh
+            bd.ellipse([px - R, py - R, px + R, py + R], fill=(40, 80, 140, int(255 * al * a)))
+    blob = blob.filter(ImageFilter.GaussianBlur(18))
+    d._image.alpha_composite(blob, (int(x0), int(y))) if d._image.mode == "RGBA" else d._image.paste(blob, (int(x0), int(y)), blob)
+    for i, (hx, hy) in enumerate(G.HOLES):
+        rr = 26 * K
+        d.ellipse([X(hx) - rr, Y(hy) - rr, X(hx) + rr, Y(hy) + rr], fill=rgba((18, 30, 46), a), outline=rgba((235, 245, 255), a), width=4)
+    off = [(-34 * K, -34 * K), (34 * K, 34 * K)]
+    for p, bot in enumerate(bots):
+        _, segs, fishes, fish, moves = ice_trace(sc, bot)
+        seg = next((s_ for s_ in segs if s_[0] <= gt < s_[1]), segs[-1])
+        ha, hb = G.HOLES[seg[3]], G.HOLES[seg[4]]
+        f = 0.0 if seg[2] == "fish" else min(1.0, (gt - seg[0]) / max(0.01, seg[1] - seg[0]))
+        bx, by = X(ha[0] + (hb[0] - ha[0]) * f) + off[p][0], Y(ha[1] + (hb[1] - ha[1]) * f) + off[p][1]
+        rr = 22 * K
+        d.ellipse([bx - rr, by - rr, bx + rr, by + rr], fill=rgba(cs[p], a), outline=rgba((20, 22, 28), a), width=4)
+        if any(ft <= gt < ft + 2.5 for ft in fishes):
+            d.text((bx, by - 34 * K), "FISH!", font=F("black", 40 * K), fill=rgba(cs[p], a), anchor="mb", stroke_width=4, stroke_fill=(20, 22, 28))
+    y += lh + 18 * K
+    for p, bot in enumerate(bots):
+        _, segs, fishes, fish, moves = ice_trace(sc, bot)
+        n = sum(1 for ft in fishes if ft <= gt)
+        mv = sum(1 for s_ in segs if s_[2] == "walk" and s_[0] <= gt)
+        rh = 96 * K
+        card(d, (x0, y, x1, y + rh), EDGE, (13, 16, 21), a, r=14, w=2)
+        d.text((x0 + 22, y + rh / 2), names[p], font=F("black", 44 * K), fill=rgba(cs[p], a), anchor="lm")
+        d.text((x1 - 22, y + rh / 2), f"{n} fish · {mv} move{'' if mv == 1 else 's'}", font=F("bold", 38 * K), fill=rgba(FG, a), anchor="rm")
+        y += rh + 12 * K
+    if sc.get("caption"):
+        text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
