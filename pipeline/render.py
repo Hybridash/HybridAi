@@ -105,6 +105,9 @@ Scene types (each scene also has "lines": the narration):
             keys ([[sec into scene, game sec], ...]), name_a, name_b, color_a, color_b, caption: replays a real
             snowball fight of games/snow_fort.py (Snow Fort): side view, walls of blocks, balls in flight, HIT/WALL/miss,
             each player's action, balls, wall and hits taken
+  sub       title, a, b (bots), seed (fleet: play(bot, seed, trace=True)), keys ([[sec into scene, shot], ...]),
+            name_a, name_b, color_a, color_b, caption: replays one real fleet of games/sub_hunt.py (Sub Hunt) for two
+            bots side by side: 10x10 sea, hidden subs faint, hits red, misses dots, sunk subs in the bot's color
   ice       a, b (bots), seed (lake seed: play(bot, seed, trace=True)), upto (game minutes), keys ([[sec into scene,
             game minute], ...]), name_a, name_b, color_a, color_b, caption: replays a real day of games/ice_hole.py
             (Ice Hole): the lake from above, 12 holes, fish schools as dark patches, two anglers, fish and moves
@@ -2323,7 +2326,84 @@ def s_ice(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_sub = {}
+def sub_trace(sc, bot):
+    """(shots, log [(cell, result)], fleet) for one real game of games/sub_hunt.py."""
+    k = (bot, sc["seed"])
+    if k not in _sub:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import sub_hunt as G
+        _sub[k] = (G,) + tuple(G.play(bot, sc["seed"], trace=True))
+    return _sub[k]
+
+def s_sub(d, sc, t):
+    """One real fleet of games/sub_hunt.py hunted by two bots side by side, one shot each per step."""
+    import numpy as _np
+    bots = [sc["a"], sc["b"]]
+    G = sub_trace(sc, bots[0])[0]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    most = max(sub_trace(sc, b)[1] for b in bots)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        n = float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    else:
+        span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+        n = most * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span)
+    n = int(max(0, min(most, n)))
+    d.text((CX, y), f"SHOT {n}", font=F("black", 72 * K), fill=rgba(FG, a), anchor="mt")
+    y += 100 * K
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    pw = (x1 - x0 - 24) / 2
+    cs = [col(sc.get("color_a", "amb")), col(sc.get("color_b", "acc"))]
+    names = [sc.get("name_a", bots[0]), sc.get("name_b", bots[1])]
+    for p, bot in enumerate(bots):
+        _, shots, log, fleet = sub_trace(sc, bot)
+        px = x0 + p * (pw + 24)
+        cw = (pw - 20) / G.N
+        ph = 80 * K + cw * G.N + 150 * K
+        card(d, (px, y, px + pw, y + ph), EDGE, (13, 16, 21), a, r=14, w=2)
+        d.text((px + pw / 2, y + 18), names[p], font=F("black", 46 * K), fill=rgba(cs[p], a), anchor="mt")
+        gx, gy = px + 10, y + 80 * K
+        k = min(n, shots)
+        done = log[:k]
+        sunk = set()
+        for s_ in fleet:
+            if all(c in {x for x, _ in done} for c in s_):
+                sunk.update(s_)
+        tried = {x: r for x, r in done}
+        subcells = {c for s_ in fleet for c in s_}
+        for r in range(G.N):
+            for c in range(G.N):
+                bx, by = gx + c * cw, gy + r * cw
+                f = (22, 44, 70) if (r, c) not in subcells else (40, 62, 88)
+                if (r, c) in sunk:
+                    f = cs[p]
+                elif tried.get((r, c)) in ("hit", "sunk"):
+                    f = RED
+                d.rectangle([bx + 1.5, by + 1.5, bx + cw - 1.5, by + cw - 1.5], fill=rgba(f, a))
+                if tried.get((r, c)) == "miss":
+                    rr = cw * 0.13
+                    d.ellipse([bx + cw / 2 - rr, by + cw / 2 - rr, bx + cw / 2 + rr, by + cw / 2 + rr], fill=rgba((200, 215, 235), a))
+        if 0 < k and n <= shots:
+            (lr, lc), _r = log[k - 1]
+            bx, by = gx + lc * cw, gy + lr * cw
+            d.rectangle([bx - 2, by - 2, bx + cw + 2, by + cw + 2], outline=rgba(FG, a), width=4)
+        ns = sum(1 for _, r in done if r == "sunk")
+        sy = gy + cw * G.N + 22 * K
+        if n >= shots:
+            d.text((px + pw / 2, sy), f"ALL SUNK", font=F("black", 50 * K), fill=rgba(cs[p], a), anchor="mt")
+            d.text((px + pw / 2, sy + 64 * K), f"in {shots} shots", font=F("bold", 40 * K), fill=rgba(FG, a), anchor="mt")
+        else:
+            d.text((px + pw / 2, sy), f"{ns}/5 sunk", font=F("black", 50 * K), fill=rgba(FG, a), anchor="mt")
+            hits = sum(1 for _, r in done if r != "miss")
+            d.text((px + pw / 2, sy + 64 * K), f"{hits} hits · {k - hits} misses", font=F("bold", 34 * K), fill=rgba(DIM, a), anchor="mt")
+    y += 80 * K + ((x1 - x0 - 24) / 2 - 20) + 150 * K + 20 * K
+    d.text((CX, y), "faint = hidden sub   red = hit   dot = miss", font=F("mono", 26 * K), fill=rgba(DIM, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, y + 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
