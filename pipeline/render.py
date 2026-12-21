@@ -14,6 +14,7 @@ Scene types (each scene also has "lines": the narration):
   chart     title, x: [labels], y: [numbers], unit, ymin (optional axis floor), point_colors: [color per point] (bigger dots),
             legend: [[label, color]] drawn under the axis
   statement text, color, sub
+  cal       title, days: [{n, m, mark: check|x, color, note, line}], cols: a calendar strip of day cards
   search    title, queries: [{q, note, line}], result: the YouTube search bar types each query
             in turn; earlier ones stack below it with their note (e.g. a % share)
   game      title, bot, seed, tps (ticks/sec, default 30), tail (only replay the last N walls),
@@ -2403,7 +2404,36 @@ def s_sub(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+def s_cal(d, sc, t):
+    """cal: title, days: [{n (day number), m (month, e.g. "DEC"), mark: check|x|none, color, line}], cols (default 5):
+    a calendar strip; each day card pops in (at its "line" if given) with a check, a cross or nothing."""
+    y = head(d, sc, t, TOP)
+    days = sc.get("days", [])
+    times = reveal_times(sc, days)
+    cols = sc.get("cols", 5)
+    rows = (len(days) + cols - 1) // cols
+    gap = 18 * K
+    cw = (CW - gap * (cols - 1)) / cols
+    ch = min(cw * 1.25, (BOT - y - gap * (rows - 1)) / max(1, rows))
+    x0 = CX - CW / 2
+    for k, dy in enumerate(days):
+        a = ease((t - times[k]) / 0.3)
+        if a <= 0: continue
+        r, c = divmod(k, cols)
+        bx, by = x0 + c * (cw + gap), y + r * (ch + gap) + (1 - a) * 16
+        mark = dy.get("mark")
+        cc = col(dy.get("color"), ACC if mark == "check" else RED if mark == "x" else EDGE)
+        card(d, (bx, by, bx + cw, by + ch), cc, CARD, a, r=16, w=3)
+        d.text((bx + cw / 2, by + ch * 0.1), str(dy.get("m", "")).upper(), font=F("bold", 26 * K), fill=rgba(DIM, a), anchor="mt")
+        d.text((bx + cw / 2, by + ch * 0.27), str(dy.get("n", "")), font=F("black", min(64 * K, cw * 0.45)), fill=rgba(FG, a), anchor="mt")
+        if mark in ("check", "x"):
+            ma = ease((t - times[k] - 0.15) / 0.25)
+            sym = "\u2713" if mark == "check" else "\u2717"
+            d.text((bx + cw / 2, by + ch * 0.8), sym, font=F("sym", min(60 * K, cw * 0.42)), fill=rgba(cc, a * ma), anchor="mm")
+        elif dy.get("note"):
+            d.text((bx + cw / 2, by + ch * 0.8), dy["note"], font=F("bold", 28 * K), fill=rgba(cc, a), anchor="mm")
+
+DRAW = {"cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
