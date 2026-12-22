@@ -109,6 +109,9 @@ Scene types (each scene also has "lines": the narration):
   sub       title, a, b (bots), seed (fleet: play(bot, seed, trace=True)), keys ([[sec into scene, shot], ...]),
             name_a, name_b, color_a, color_b, caption: replays one real fleet of games/sub_hunt.py (Sub Hunt) for two
             bots side by side: 10x10 sea, hidden subs faint, hits red, misses dots, sunk subs in the bot's color
+  roll      title, a, b (bots), seed (yard: play(bot, seed, trace=True)), keys ([[sec into scene, game sec], ...]),
+            name_a, name_b, color_a, color_b, caption: replays one real yard of games/snow_roll.py (Snow Roll) for two
+            bots, one yard above the other: snow depth white, bare ground green, the ball grows with its kg
   ice       a, b (bots), seed (lake seed: play(bot, seed, trace=True)), upto (game minutes), keys ([[sec into scene,
             game minute], ...]), name_a, name_b, color_a, color_b, caption: replays a real day of games/ice_hole.py
             (Ice Hole): the lake from above, 12 holes, fish schools as dark patches, two anglers, fish and moves
@@ -2404,6 +2407,70 @@ def s_sub(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
+_roll = {}
+def roll_trace(sc, bot):
+    """(G, kg, t, log [(t, pos, kg, got)], yard) for one real yard of games/snow_roll.py."""
+    k = (bot, sc["seed"])
+    if k not in _roll:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import snow_roll as G
+        kg, tt, log, yard, _ss = G.play(bot, sc["seed"], trace=True)
+        _roll[k] = (G, kg, tt, log, yard)
+    return _roll[k]
+
+def s_roll(d, sc, t):
+    """One real yard of games/snow_roll.py rolled by two bots, one yard above the other, on the same game clock."""
+    import numpy as _np
+    bots = [sc["a"], sc["b"]]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        gt = float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks]))
+    else:
+        span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+        gt = 480 * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span)
+    m, s_ = divmod(int(gt), 60)
+    d.text((CX, y), f"{m}:{s_:02d} / 8:00", font=F("black", 60 * K), fill=rgba(FG, a), anchor="mt")
+    y += 80 * K
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    cs = [col(sc.get("color_a", "amb")), col(sc.get("color_b", "acc"))]
+    names = [sc.get("name_a", bots[0]), sc.get("name_b", bots[1])]
+    G0 = roll_trace(sc, bots[0])[0]
+    cw = min((x1 - x0 - 20) / G0.COLS, (1290 - y - 2 * (56 * K + 20 + 16 * K) - 36) / (2 * G0.ROWS))
+    gw = cw * G0.COLS + 20
+    x0, x1 = CX - gw / 2, CX + gw / 2
+    for p, bot in enumerate(bots):
+        G, kg_end, t_end, log, yard = roll_trace(sc, bot)
+        ph = 56 * K + cw * G.ROWS + 20
+        card(d, (x0, y, x1, y + ph), EDGE, (13, 16, 21), a, r=14, w=2)
+        k = 0
+        while k + 1 < len(log) and log[k + 1][0] <= gt:
+            k += 1
+        _t, pos, kg, _g = log[k]
+        gone = {c for e in log[1:k + 1] for c in e[3]}
+        gone.add(log[0][1])
+        d.text((x0 + 20, y + 14), names[p], font=F("black", 38 * K), fill=rgba(cs[p], a), anchor="lt")
+        d.text((x1 - 20, y + 14), f"{kg:.0f} kg", font=F("black", 38 * K), fill=rgba(FG, a), anchor="rt")
+        gx, gy = x0 + 10, y + 56 * K
+        for r in range(G.ROWS):
+            for c in range(G.COLS):
+                dep = 0.0 if (r, c) in gone else yard[r][c]
+                if dep <= 0:
+                    f = (52, 64, 46)
+                else:
+                    q = min(1.0, dep / 18.0)
+                    f = (int(120 + 135 * q), int(140 + 115 * q), int(170 + 85 * q))
+                bx, by = gx + c * cw, gy + r * cw
+                d.rectangle([bx + 1, by + 1, bx + cw - 1, by + cw - 1], fill=rgba(f, a))
+        rad = cw * G.diameter_cm(kg) / 50.0 / 2
+        bx, by = gx + (pos[1] + 0.5) * cw, gy + (pos[0] + 0.5) * cw
+        d.ellipse([bx - rad, by - rad, bx + rad, by + rad], fill=rgba((250, 252, 255), a), outline=rgba(cs[p], a), width=6)
+        y += ph + 16 * K
+    d.text((CX, y), "white = deep snow   green = bare ground", font=F("mono", 26 * K), fill=rgba(DIM, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, y + 50 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
 def s_cal(d, sc, t):
     """cal: title, days: [{n (day number), m (month, e.g. "DEC"), mark: check|x|none, color, line}], cols (default 5):
     a calendar strip; each day card pops in (at its "line" if given) with a check, a cross or nothing."""
@@ -2433,7 +2500,7 @@ def s_cal(d, sc, t):
         elif dy.get("note"):
             d.text((bx + cw / 2, by + ch * 0.8), dy["note"], font=F("bold", 28 * K), fill=rgba(cc, a), anchor="mm")
 
-DRAW = {"cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+DRAW = {"roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
