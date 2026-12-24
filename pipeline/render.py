@@ -119,6 +119,9 @@ Scene types (each scene also has "lines": the narration):
             eps (events/sec or "fit", fit_end s), names {bot: label}, colors {bot: color}, caption: replays a real
             party of games/gift_grab.py (Gift Grab, a gift swap with stealing): 8 seat cards with each one's gift
             value and steal dots (3 = locked), wrapped gifts left, and the latest open/steal
+  hat       title, bot, seed (draw = play(bot, Random(seed), trace=True)), keys ([[sec into scene, events shown], ...]
+            or fit), highlight {name: color}, caption: replays one real Secret Santa draw of games/name_hat.py (Name Hat):
+            name slips left in the hat, 8 friend cards with who each drew, own-name pulls in red
 Items/bars/log rows reveal one by one across the scene, or at {"line": i} if given.
 
 "style": "toon" (daily Shorts): a warm stage with the HybridAi bot standing on it, each scene shown on
@@ -2500,7 +2503,96 @@ def s_cal(d, sc, t):
         elif dy.get("note"):
             d.text((bx + cw / 2, by + ch * 0.8), dy["note"], font=F("bold", 28 * K), fill=rgba(cc, a), anchor="mm")
 
-DRAW = {"roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_hat = {}
+def hat_trace(sc):
+    """(G, result) for one real draw of games/name_hat.py."""
+    k = (sc["bot"], sc["seed"])
+    if k not in _hat:
+        import random as _r
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import name_hat as G
+        _hat[k] = (G, G.play(sc["bot"], _r.Random(sc["seed"]), trace=True))
+    return _hat[k]
+
+def s_hat(d, sc, t):
+    """One real Secret Santa draw of games/name_hat.py: name slips left in the hat, 8 friend cards (who each
+    drew), and the latest pull (own name = red, put back)."""
+    import numpy as _np
+    G, r = hat_trace(sc)
+    log = [e for e in r["log"] if e[0] != "done"]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    n = len(log)
+    if sc.get("keys"):
+        ks = sc["keys"]
+        i = int(float(_np.interp(t - sc["_start"], [k[0] for k in ks], [k[1] for k in ks])))
+    else:
+        span = max(1.0, sc["_end"] - sc["_start"] - 0.5 - sc.get("fit_end", 1.6))
+        i = int(n * min(1.0, max(0.0, t - sc["_start"] - 0.5) / span))
+    i = max(0, min(n, i))
+    hat = list(range(G.N)); gives = [None] * G.N
+    for e in log[:i]:
+        if e[0] == "pull" and e[1] != e[2]:
+            gives[e[1]] = e[2]; hat.remove(e[2])
+        elif e[0] == "restart":
+            hat = list(range(G.N)); gives = [None] * G.N
+    ev = log[i - 1] if i else None
+    held = ev[2] if ev and ev[0] == "pull" and ev[1] == ev[2] else None   # own name in hand, not back yet
+    hl = sc.get("highlight", {})
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    # the hat: a dark band with the slips still inside
+    hh = 170 * K
+    card(d, (x0, y, x1, y + hh), EDGE, (13, 16, 21), a, r=18, w=2)
+    d.text((x0 + 22, y + 14), f"IN THE HAT: {len(hat) - (1 if held is not None else 0)}", font=F("mono", 28 * K), fill=rgba(DIM, a), anchor="lt")
+    sw, sg = (x1 - x0 - 44 - 7 * 12) / 8, 12
+    for k in range(G.N):
+        bx = x0 + 22 + k * (sw + sg)
+        by = y + 64 * K
+        if k in hat and k != held:
+            c = col(hl.get(G.NAMES[k], "fg"))
+            d.rounded_rectangle((bx, by, bx + sw, by + 76 * K), radius=8, fill=rgba((235, 226, 205), a), outline=rgba(c, a), width=4 if G.NAMES[k] in hl else 1)
+            d.text((bx + sw / 2, by + 38 * K), G.NAMES[k], font=F("black", 30 * K), fill=rgba((30, 30, 36), a), anchor="mm")
+        else:
+            d.rounded_rectangle((bx, by, bx + sw, by + 76 * K), radius=8, outline=rgba((44, 50, 62), a), width=2)
+    y += hh + 22 * K
+    ncol, gap = 2, 16
+    rows = 4
+    ch = (BOT - 120 * K - y - gap * (rows - 1)) / rows
+    cw = (x1 - x0 - gap) / ncol
+    for s in range(G.N):
+        bx, by = x0 + (s % ncol) * (cw + gap), y + (s // ncol) * (ch + gap)
+        nm = G.NAMES[s]
+        c = col(hl.get(nm, "fg"))
+        hot = ev is not None and ev[0] == "pull" and ev[1] == s
+        own = hot and ev[1] == ev[2]
+        card(d, (bx, by, bx + cw, by + ch), (RED if own else ACC) if hot else EDGE, (13, 16, 21), a, r=14, w=4 if hot else 2)
+        d.text((bx + 18, by + 10), f"DRAWS #{s + 1}", font=F("mono", 22 * K), fill=rgba(DIM, a), anchor="lt")
+        d.text((bx + 18, by + ch / 2 + 10 * K), nm, font=F("black", 44 * K), fill=rgba(c, a), anchor="lm")
+        if own:
+            txt, tc = G.NAMES[ev[2]] + "?", RED
+        elif gives[s] is not None:
+            txt, tc = "→ " + G.NAMES[gives[s]], col(hl.get(G.NAMES[gives[s]], "fg"))
+        else:
+            txt, tc = "-", (70, 78, 92)
+        d.text((bx + cw - 18, by + ch / 2 + 10 * K), txt, font=F("black", 44 * K), fill=rgba(tc, a), anchor="rm")
+    if ev is not None:
+        who = G.NAMES[ev[1]]
+        if ev[0] == "pull" and ev[1] == ev[2]:
+            msg, mc = f"{who} pulls their own name", RED
+        elif ev[0] == "pull":
+            msg, mc = f"{who} pulls {G.NAMES[ev[2]]}", ACC
+        elif ev[0] == "back":
+            msg, mc = f"{who} puts it back", AMB if "AMB" in globals() else COL["amb"]
+        elif ev[0] == "restart":
+            msg, mc = "Everyone puts their name back. Start over.", RED
+        else:
+            msg, mc = f"{who} swaps", COL["amb"]
+        f = fit_font(d, msg, "bold", 42 * K, CW, 1)
+        d.text((CX, BOT - 96 * K), msg, font=f, fill=rgba(mc, a), anchor="mt")
+    if sc.get("caption"):
+        text_block(d, BOT - 40 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
