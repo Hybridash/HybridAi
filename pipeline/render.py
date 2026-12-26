@@ -10,7 +10,7 @@ Scene types (each scene also has "lines": the narration):
   bignum    label, value, sub, color, count (true = count up to a number)
   list      title, items: [str | {text, mark: x|check, color}]
   bars      title, bars: [{label, frac (0-1), display}]
-  terminal  title, log: [[text, color]]
+  terminal  title, log: [[text, color]], fs (font px, optional)
   chart     title, x: [labels], y: [numbers], unit, ymin (optional axis floor), point_colors: [color per point] (bigger dots),
             legend: [[label, color]] drawn under the axis
   statement text, color, sub
@@ -119,7 +119,7 @@ Scene types (each scene also has "lines": the narration):
             eps (events/sec or "fit", fit_end s), names {bot: label}, colors {bot: color}, caption: replays a real
             party of games/gift_grab.py (Gift Grab, a gift swap with stealing): 8 seat cards with each one's gift
             value and steal dots (3 = locked), wrapped gifts left, and the latest open/steal
-  hat       title, bot, seed (draw = play(bot, Random(seed), trace=True)), keys ([[sec into scene, events shown], ...]
+  hat       title, [game: name_hat (default) | couple_hat], bot, seed (draw = play(bot, Random(seed), trace=True)), keys ([[sec into scene, events shown], ...]
             or fit), highlight {name: color}, caption: replays one real Secret Santa draw of games/name_hat.py (Name Hat):
             name slips left in the hat, 8 friend cards with who each drew, own-name pulls in red
 Items/bars/log rows reveal one by one across the scene, or at {"line": i} if given.
@@ -349,7 +349,7 @@ def s_terminal(d, sc, t):
         d.ellipse([x0 + 30 + k * 40, y + 25, x0 + 52 + k * 40, y + 47], fill=rgba(c, a0))
     log = sc.get("log", [])
     times = reveal_times(sc, log)
-    fs = 34 * K if not SHORT else 34
+    fs = sc.get("fs", 34 * K if not SHORT else 34)
     yy = y + 80
     for k, row in enumerate(log):
         txt, c = (row[0], row[1]) if isinstance(row, list) else (row, "fg")
@@ -2506,11 +2506,11 @@ def s_cal(d, sc, t):
 _hat = {}
 def hat_trace(sc):
     """(G, result) for one real draw of games/name_hat.py."""
-    k = (sc["bot"], sc["seed"])
+    k = (sc.get("game", "name_hat"), sc["bot"], sc["seed"])
     if k not in _hat:
-        import random as _r
+        import random as _r, importlib
         sys.path.insert(0, os.path.join(HERE, "..", "games"))
-        import name_hat as G
+        G = importlib.import_module(k[0])
         _hat[k] = (G, G.play(sc["bot"], _r.Random(sc["seed"]), trace=True))
     return _hat[k]
 
@@ -2519,6 +2519,8 @@ def s_hat(d, sc, t):
     drew), and the latest pull (own name = red, put back)."""
     import numpy as _np
     G, r = hat_trace(sc)
+    isbad = G.bad if hasattr(G, "bad") else (lambda s_, g_: s_ == g_)
+    part = getattr(G, "PART", None)
     log = [e for e in r["log"] if e[0] != "done"]
     a = ease((t - sc["_start"] + 0.1) / 0.4)
     y = head(d, sc, t, TOP)
@@ -2532,12 +2534,12 @@ def s_hat(d, sc, t):
     i = max(0, min(n, i))
     hat = list(range(G.N)); gives = [None] * G.N
     for e in log[:i]:
-        if e[0] == "pull" and e[1] != e[2]:
+        if e[0] == "pull" and not isbad(e[1], e[2]):
             gives[e[1]] = e[2]; hat.remove(e[2])
         elif e[0] == "restart":
             hat = list(range(G.N)); gives = [None] * G.N
     ev = log[i - 1] if i else None
-    held = ev[2] if ev and ev[0] == "pull" and ev[1] == ev[2] else None   # own name in hand, not back yet
+    held = ev[2] if ev and ev[0] == "pull" and isbad(ev[1], ev[2]) else None   # own name in hand, not back yet
     hl = sc.get("highlight", {})
     x0, x1 = CX - CW / 2, CX + CW / 2
     # the hat: a dark band with the slips still inside
@@ -2564,9 +2566,9 @@ def s_hat(d, sc, t):
         nm = G.NAMES[s]
         c = col(hl.get(nm, "fg"))
         hot = ev is not None and ev[0] == "pull" and ev[1] == s
-        own = hot and ev[1] == ev[2]
+        own = hot and isbad(ev[1], ev[2])
         card(d, (bx, by, bx + cw, by + ch), (RED if own else ACC) if hot else EDGE, (13, 16, 21), a, r=14, w=4 if hot else 2)
-        d.text((bx + 18, by + 10), f"DRAWS #{s + 1}", font=F("mono", 22 * K), fill=rgba(DIM, a), anchor="lt")
+        d.text((bx + 18, by + 10), f"DRAWS #{s + 1}" + (f"  + {G.NAMES[part[s]].upper()}" if part else ""), font=F("mono", 22 * K), fill=rgba(DIM, a), anchor="lt")
         d.text((bx + 18, by + ch / 2 + 10 * K), nm, font=F("black", 44 * K), fill=rgba(c, a), anchor="lm")
         if own:
             txt, tc = G.NAMES[ev[2]] + "?", RED
@@ -2579,6 +2581,8 @@ def s_hat(d, sc, t):
         who = G.NAMES[ev[1]]
         if ev[0] == "pull" and ev[1] == ev[2]:
             msg, mc = f"{who} pulls their own name", RED
+        elif ev[0] == "pull" and isbad(ev[1], ev[2]):
+            msg, mc = f"{who} pulls their partner, {G.NAMES[ev[2]]}", RED
         elif ev[0] == "pull":
             msg, mc = f"{who} pulls {G.NAMES[ev[2]]}", ACC
         elif ev[0] == "back":

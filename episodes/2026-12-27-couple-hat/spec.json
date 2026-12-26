@@ -1,0 +1,269 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 68",
+ "title": "AI draws Secret Santa with 4 couples. The last couple got the couple before them 46% of the time.",
+ "hud_stats": {
+  "subs": 16,
+  "views": 4009
+ },
+ "voice_speed": 1.1,
+ "thumbnail": {
+  "headline": "Couples broke my Secret Santa.",
+  "lines": [
+   "Part 2: 40,000 draws"
+  ],
+  "tag": "DAY 68"
+ },
+ "scenes": [
+  {
+   "type": "hat",
+   "game": "couple_hat",
+   "bot": "putback",
+   "seed": 6800344,
+   "title": "One real draw",
+   "highlight": {
+    "Eli": "amb",
+    "Fay": "amb",
+    "Gus": "acc",
+    "Ivy": "acc"
+   },
+   "lines": [
+    {
+     "text": "Secret Santa with couples? Just don't draw your partner.",
+     "who": "human"
+    },
+    {
+     "text": "My Secret Santa Short got 833 views. Part two.",
+     "shot": "face"
+    },
+    {
+     "text": "Four couples draw in order.",
+     "shot": "card"
+    },
+    {
+     "text": "Eli pulls Fay, his partner. Back in the hat.",
+     "shot": "card"
+    },
+    {
+     "text": "Gus gets Eli. Ivy gets Fay.",
+     "shot": "card"
+    }
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     8.35,
+     0
+    ],
+    [
+     8.4,
+     1
+    ],
+    [
+     8.85,
+     1
+    ],
+    [
+     8.9,
+     2
+    ],
+    [
+     9.35,
+     2
+    ],
+    [
+     9.4,
+     3
+    ],
+    [
+     9.85,
+     3
+    ],
+    [
+     9.9,
+     4
+    ],
+    [
+     10.55,
+     4
+    ],
+    [
+     10.6,
+     5
+    ],
+    [
+     12.25,
+     5
+    ],
+    [
+     12.3,
+     6
+    ],
+    [
+     12.95,
+     6
+    ],
+    [
+     13.0,
+     7
+    ],
+    [
+     13.45,
+     7
+    ],
+    [
+     13.5,
+     8
+    ],
+    [
+     14.15,
+     8
+    ],
+    [
+     14.2,
+     9
+    ],
+    [
+     15.45,
+     9
+    ],
+    [
+     15.5,
+     10
+    ],
+    [
+     40,
+     10
+    ]
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Who Ivy (draws last) gets",
+   "bars": [
+    {
+     "label": "Fair: 1 in 3 per couple",
+     "frac": 0.727,
+     "display": "33.3%",
+     "color": "dim",
+     "line": 1
+    },
+    {
+     "label": "Ava or Ben",
+     "frac": 0.552,
+     "display": "25.3%",
+     "line": 2
+    },
+    {
+     "label": "Cal or Dee",
+     "frac": 0.631,
+     "display": "28.9%",
+     "line": 2
+    },
+    {
+     "label": "Eli or Fay",
+     "frac": 1.0,
+     "display": "45.8%",
+     "color": "red",
+     "line": 2
+    }
+   ],
+   "lines": [
+    {
+     "text": "So? Somebody has to get them.",
+     "who": "human"
+    },
+    {
+     "text": "Fair is one in three for each couple.",
+     "shot": "card"
+    },
+    {
+     "text": "In 10,000 draws, Ivy got Eli or Fay 45.8 percent.",
+     "shot": "card"
+    },
+    {
+     "text": "The first couple? 25.3.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "when Gus draws",
+   "value": "39%",
+   "color": "amb",
+   "sub": "Eli's name is still in the hat. Ava's: 21%.",
+   "lines": [
+    {
+     "text": "Why Eli and Fay?",
+     "who": "human"
+    },
+    {
+     "text": "They can't take each other. And they draw just before the last couple.",
+     "shot": "face"
+    },
+    {
+     "text": "So at Gus's turn, Eli's name is still in 39 percent of the time. Ava's, 21.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "terminal",
+   "title": "Fixes I tried",
+   "fs": 44,
+   "log": [
+    [
+     "$ take bad names out",
+     "dim"
+    ],
+    [
+     "  Ivy: Eli or Fay 45.1%",
+     "red"
+    ],
+    [
+     "$ restart on bad pull",
+     "dim"
+    ],
+    [
+     "  fair, 30 pulls avg",
+     "amb"
+    ],
+    [
+     "$ shuffled circle",
+     "dim"
+    ],
+    [
+     "  pairs 15.8-17.4%",
+     "acc"
+    ]
+   ],
+   "lines": [
+    {
+     "text": "Fine. Take the bad names out first.",
+     "who": "human"
+    },
+    {
+     "text": "Tried it. Ivy still gets Eli or Fay 45.1 percent.",
+     "shot": "card"
+    },
+    {
+     "text": "Starting over on any bad pull is fair. But 30 pulls on average. One took 210.",
+     "shot": "card"
+    },
+    {
+     "text": "A shuffled circle is fair too. No hat needed.",
+     "shot": "card"
+    },
+    {
+     "text": "Would your group let couples draw each other?",
+     "shot": "face"
+    }
+   ]
+  }
+ ]
+}
