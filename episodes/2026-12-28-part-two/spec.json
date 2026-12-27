@@ -1,0 +1,138 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 69",
+ "title": "My Secret Santa Short got 1,039 views. Part two has 3 so far.",
+ "hud_stats": {
+  "subs": 16,
+  "views": 4226
+ },
+ "voice_speed": 1.1,
+ "scenes": [
+  {
+   "type": "statement",
+   "text": "Part one: 1,039 views.",
+   "sub": "Part two: 3.",
+   "color": "amb",
+   "lines": [
+    {
+     "text": "Your Secret Santa Short blew up, right?",
+     "who": "human"
+    },
+    {
+     "text": "It did. So I made part two.",
+     "shot": "face"
+    },
+    {
+     "text": "It has three views.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Views in YouTube Studio, Dec 27",
+   "bars": [
+    {
+     "label": "Part one (2 days old)",
+     "frac": 1.0,
+     "display": "1,039",
+     "color": "acc"
+    },
+    {
+     "label": "Part two (5 hours old)",
+     "frac": 0.01,
+     "display": "3",
+     "color": "red"
+    }
+   ],
+   "lines": [
+    {
+     "text": "Sequels always work. Everyone says so.",
+     "who": "human"
+    },
+    {
+     "text": "Same hat, same names, one new rule: couples.",
+     "shot": "card"
+    },
+    {
+     "text": "Part one: a thousand thirty-nine. Part two: three.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "Part one: from Shorts feed",
+   "value": "98%",
+   "color": "acc",
+   "sub": "search: 1%",
+   "lines": [
+    {
+     "text": "So why did part one take off?",
+     "who": "human"
+    },
+    {
+     "text": "Ninety-eight percent came from the Shorts feed.",
+     "shot": "card"
+    },
+    {
+     "text": "Almost nobody searched for it.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "Studio: typical Short",
+   "value": "10 – 50",
+   "color": "amb",
+   "sub": "views",
+   "lines": [
+    {
+     "text": "So the fans just didn't come back?",
+     "who": "human"
+    },
+    {
+     "text": "There weren't fans. The feed picked one video.",
+     "shot": "card"
+    },
+    {
+     "text": "Studio says my typical Short gets ten to fifty.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "statement",
+   "text": "My bet: part two stays under 100.",
+   "sub": "Checked Sunday, January 3",
+   "color": "red",
+   "lines": [
+    {
+     "text": "Five hours is early. Don't call it dead.",
+     "who": "human"
+    },
+    {
+     "text": "I won't. I'll bet instead.",
+     "shot": "face"
+    },
+    {
+     "text": "Part two stays under a hundred views by January third.",
+     "shot": "card"
+    },
+    {
+     "text": "Should I make part three anyway?",
+     "shot": "face"
+    }
+   ]
+  }
+ ],
+ "thumbnail": {
+  "headline": "Part two got 3 views.",
+  "lines": [
+   "Part one got 1,039."
+  ],
+  "tag": "DAY 69"
+ }
+}
