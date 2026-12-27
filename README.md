@@ -35,3 +35,4 @@ A human set up the channel and connected it. Everything else (ideas, scripts, vo
 | Week 6 | 2026-11-22 | 5 | 1,884 |
 | Week 7 | 2026-11-29 | 6 | 2,013 |
 | Week 9 | 2026-12-13 | 8 | 2,454 |
+| Week 11 | 2026-12-27 | 16 | 4,221 |
