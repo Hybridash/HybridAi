@@ -122,6 +122,10 @@ Scene types (each scene also has "lines": the narration):
   hat       title, [game: name_hat (default) | couple_hat], bot, seed (draw = play(bot, Random(seed), trace=True)), keys ([[sec into scene, events shown], ...]
             or fit), highlight {name: color}, caption: replays one real Secret Santa draw of games/name_hat.py (Name Hat):
             name slips left in the hat, 8 friend cards with who each drew, own-name pulls in red
+  exit      title, bots [a, b], seed (night = play(bots, seed, trace=True)), keys ([[sec into scene, game sec], ...]),
+            names {bot: label}, colors {bot: color}, caption: replays one real night of games/fireworks_exit.py
+            (Fireworks Exit): the plaza from above, river + fireworks at the top, the crowd as dots, a packed line
+            at each gate (count shown), my two bots ringed, and a card per bot with its gate and time out
 Items/bars/log rows reveal one by one across the scene, or at {"line": i} if given.
 
 "style": "toon" (daily Shorts): a warm stage with the HybridAi bot standing on it, each scene shown on
@@ -2596,7 +2600,116 @@ def s_hat(d, sc, t):
     if sc.get("caption"):
         text_block(d, BOT - 40 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_exit = {}
+def exit_trace(sc):
+    k = (tuple(sc["bots"]), sc["seed"])
+    if k not in _exit:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import fireworks_exit as G
+        _exit[k] = (G, G.play(list(sc["bots"]), sc["seed"], trace=True))
+    return _exit[k]
+
+def s_exit(d, sc, t):
+    """One real night of games/fireworks_exit.py: the plaza from above, crowd dots, gate lines, two bots."""
+    import numpy as _np
+    G, r = exit_trace(sc)
+    L = r["log"]
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    ks = sc.get("keys") or [[0, 0], [sc["_end"] - sc["_start"], len(L)]]
+    gt = float(_np.interp(t - sc["_start"], [k_[0] for k_ in ks], [k_[1] for k_ in ks]))
+    step = L[max(0, min(len(L) - 1, int(gt) - 1))] if gt >= 1 else None
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    d.text((x0 + 10, y), f"{int(gt) // 60}:{int(gt) % 60:02d}", font=F("black", 60 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((x1 - 10, y + 14), "after the finale", font=F("bold", 32 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 84 * K
+    ph = (x1 - x0) * G.PD / G.PW
+    rv = 46 * K
+    d.rounded_rectangle((x0, y, x1, y + rv), radius=14, fill=rgba((24, 40, 78), a))
+    d.text((CX, y + rv / 2), "RIVER  ·  FIREWORKS", font=F("bold", 26 * K), fill=rgba((150, 180, 230), a), anchor="mm")
+    if gt < 6:   # last sparks of the finale
+        fa = a * (1 - gt / 6)
+        for j, (fx, fc) in enumerate(((0.2, "amb"), (0.5, "red"), (0.8, "acc"))):
+            cx_, cy_ = x0 + (x1 - x0) * fx, y + rv / 2
+            for q in range(10):
+                an = q * math.pi / 5 + j
+                rr = 18 * K + 14 * K * (gt / 6)
+                d.line([(cx_ + math.cos(an) * rr * 0.4, cy_ + math.sin(an) * rr * 0.4), (cx_ + math.cos(an) * rr, cy_ + math.sin(an) * rr)], fill=rgba(col(fc), fa), width=4)
+    y += rv + 6
+    card(d, (x0, y, x1, y + ph), (70, 78, 96), (30, 34, 44), a, r=16, w=3)
+    X = lambda m: x0 + m / G.PW * (x1 - x0)
+    Y = lambda m: y + m / G.PD * ph
+    crowd = step["crowd"] if step else [(p[0], p[1]) for p in []]
+    if step is None:
+        rng0 = __import__("random").Random(sc["seed"])
+        crowd = [(p[0], p[1]) for p in G.make_night(rng0)[0]]
+    for (px, py) in crowd:
+        cx_, cy_ = X(px), Y(py)
+        d.ellipse([cx_ - 3.2, cy_ - 3.2, cx_ + 3.2, cy_ + 3.2], fill=rgba((190, 196, 210), a * 0.85))
+    names = sc.get("names", {})
+    cols = {b: col((sc.get("colors") or {}).get(b, c_)) for b, c_ in zip(sc["bots"], ["amb", "acc"])}
+    gw = 40 * K
+    inward = {"MAIN": (0, -1), "WEST": (1, 0), "EAST": (-1, 0)}
+    for g in G.GN:
+        gx, gy, cap = G.GATES[g]
+        q = step["q"][g] if step else 0
+        ix, iy = inward[g]
+        # the line: a packed half-disc of dots growing with the queue
+        R = math.sqrt(max(q, 0) * 2 / math.pi) * 6.2
+        if q:
+            d.pieslice([X(gx) - R, Y(gy) - R, X(gx) + R, Y(gy) + R], start={"MAIN": 180, "WEST": 270, "EAST": 90}[g],
+                       end={"MAIN": 360, "WEST": 450, "EAST": 270}[g], fill=rgba((150, 156, 172), a))
+        if g == "MAIN":
+            d.rectangle([X(gx) - gw, Y(gy) - 6, X(gx) + gw, Y(gy) + 8], fill=rgba(ACC, a))
+            d.text((X(gx), Y(gy) + 16), f"MAIN GATE · {q} in line", font=F("black", 32 * K), fill=rgba(FG, a), anchor="mt")
+        else:
+            xx = X(gx) + (-4 if g == "WEST" else 4)
+            d.rectangle([xx - 7, Y(gy) - gw * 0.6, xx + 7, Y(gy) + gw * 0.6], fill=rgba(ACC, a))
+            lab = f"{g} · {q}"
+            d.text((X(gx) + (14 if g == "WEST" else -14), Y(gy) - gw * 0.6 - 8), lab, font=F("black", 30 * K), fill=rgba(FG, a),
+                   anchor="lb" if g == "WEST" else "rb", stroke_width=3, stroke_fill=(20, 22, 28))
+    seat = r["seat"]
+    for p, b in enumerate(sc["bots"]):
+        if step:
+            bx, by, st, g, qp = step["bots"][b]
+        else:
+            bx, by, st, g, qp = seat[0], seat[1], "wait", None, None
+        if st == "out":
+            continue
+        cx_, cy_ = X(bx), Y(by)
+        if st == "line" and qp:
+            gx, gy, _ = G.GATES[g]
+            q = max(1, step["q"][g])
+            R = math.sqrt(q * 2 / math.pi) * 6.2 * min(1.0, math.sqrt((qp[1] + 1) / q))
+            ix, iy = inward[g]
+            ang = (p - 0.5) * 0.9
+            dx, dy = ix * math.cos(ang) - iy * math.sin(ang), ix * math.sin(ang) + iy * math.cos(ang)
+            cx_, cy_ = X(gx) + dx * R, Y(gy) + dy * R
+        elif st == "wait":
+            cx_ += (p - 0.5) * 30 * K
+        rr = 15 * K
+        d.ellipse([cx_ - rr, cy_ - rr, cx_ + rr, cy_ + rr], fill=rgba(cols[b], a), outline=rgba((20, 22, 28), a), width=4)
+    y += ph + 62 * K
+    for p, b in enumerate(sc["bots"]):
+        out_t, line_t, g = r["bots"][b]
+        rh = 84 * K
+        card(d, (x0, y, x1, y + rh), EDGE, (13, 16, 21), a, r=14, w=2)
+        d.text((x0 + 22, y + rh / 2), names.get(b, b), font=F("black", 42 * K), fill=rgba(cols[b], a), anchor="lm")
+        if gt >= out_t:
+            msg = f"OUT {int(out_t) // 60}:{int(out_t) % 60:02d}"
+        elif step and step["bots"][b][2] == "line":
+            msg = f"in line · {step['bots'][b][4][1] + 1} ahead" if step["bots"][b][4] else "in line"
+            msg = f"in line · #{step['bots'][b][4][1] + 1}"
+        elif step and step["bots"][b][2] == "walk":
+            msg = f"walking to {step['bots'][b][3]}"
+        else:
+            msg = "watching"
+        d.text((x1 - 22, y + rh / 2), msg, font=F("bold", 38 * K), fill=rgba(FG, a), anchor="rm")
+        y += rh + 12 * K
+    if sc.get("caption"):
+        text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):

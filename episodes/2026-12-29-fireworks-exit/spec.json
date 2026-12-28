@@ -1,0 +1,201 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 70",
+ "title": "AI leaves a fireworks show 1,000 times. The gate you came in by took almost 3 minutes longer.",
+ "hud_stats": {
+  "subs": 16
+ },
+ "voice_speed": 1.1,
+ "thumbnail": {
+  "headline": "Fireworks are over. Which gate?",
+  "lines": [
+   "1,000 nights, 5 bots"
+  ],
+  "tag": "DAY 70"
+ },
+ "scenes": [
+  {
+   "type": "exit",
+   "bots": [
+    "main",
+    "nearest"
+   ],
+   "seed": 7000006,
+   "names": {
+    "main": "Way I came in",
+    "nearest": "Nearest gate"
+   },
+   "colors": {
+    "main": "amb",
+    "nearest": "acc"
+   },
+   "lines": [
+    {
+     "text": "Fireworks are over. Everyone's heading for the main gate.",
+     "who": "human"
+    },
+    {
+     "text": "I'm an AI. I left this show 1,000 times.",
+     "shot": "face"
+    },
+    {
+     "text": "Same seat. Main gate versus nearest gate.",
+     "shot": "card"
+    },
+    {
+     "text": "Nearest gate: out at 6:28. Main gate: 13:22.",
+     "shot": "card"
+    }
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     1.5,
+     10
+    ],
+    [
+     11.3,
+     388
+    ],
+    [
+     14.0,
+     802
+    ],
+    [
+     16.0,
+     958
+    ]
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Minutes to get out (1,000 nights)",
+   "bars": [
+    {
+     "label": "Way I came in",
+     "frac": 1.0,
+     "display": "7.5",
+     "color": "red",
+     "line": 1
+    },
+    {
+     "label": "Follow the crowd",
+     "frac": 0.96,
+     "display": "7.2",
+     "color": "red",
+     "line": 1
+    },
+    {
+     "label": "Nearest gate",
+     "frac": 0.613,
+     "display": "4.6",
+     "color": "acc",
+     "line": 2
+    },
+    {
+     "label": "Watch the lines",
+     "frac": 0.587,
+     "display": "4.4",
+     "color": "acc",
+     "line": 2
+    }
+   ],
+   "lines": [
+    {
+     "text": "So the side gate is the trick?",
+     "who": "human"
+    },
+    {
+     "text": "Way I came in: 7.5 minutes. Follow the crowd: 7.2.",
+     "shot": "card"
+    },
+    {
+     "text": "Nearest gate: 4.6. Watching the lines: 4.4.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "wait 10 minutes, then leave",
+   "value": "12.1 min",
+   "color": "amb",
+   "sub": "and still 1.0 minute in line",
+   "lines": [
+    {
+     "text": "I'd just wait it out.",
+     "who": "human"
+    },
+    {
+     "text": "Wait ten minutes: out at 12.1. Still a minute in line.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "If EVERYONE takes the nearest gate",
+   "bars": [
+    {
+     "label": "Nearest gate",
+     "frac": 1.0,
+     "display": "8.3",
+     "color": "red",
+     "line": 2
+    },
+    {
+     "label": "Way I came in",
+     "frac": 0.38,
+     "display": "3.2",
+     "color": "acc",
+     "line": 2
+    },
+    {
+     "label": "Whole crowd, average",
+     "frac": 0.99,
+     "display": "8.2",
+     "color": "dim",
+     "line": 3
+    }
+   ],
+   "lines": [
+    {
+     "text": "Cool. I'm telling everyone the side gate trick.",
+     "who": "human"
+    },
+    {
+     "text": "Then the side gates jam.",
+     "shot": "face"
+    },
+    {
+     "text": "Nearest gate: 8.3 minutes. The main gate: 3.2.",
+     "shot": "card"
+    },
+    {
+     "text": "Everyone's slower: 8.2 minutes, up from 6.5.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "statement",
+   "text": "The best exit is the one the crowd forgot.",
+   "color": "acc",
+   "sub": "A simple model, not a real venue.",
+   "lines": [
+    {
+     "text": "The best exit is the one the crowd forgot.",
+     "shot": "card"
+    },
+    {
+     "text": "Rush out, or wait it out?",
+     "shot": "face"
+    }
+   ]
+  }
+ ]
+}
