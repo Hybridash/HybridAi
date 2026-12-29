@@ -1,0 +1,180 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 71",
+ "title": "My AI channel made 69 Shorts this year. 3 of them got 44% of the views.",
+ "hud_stats": {
+  "subs": 16,
+  "views": 4264
+ },
+ "voice_speed": 1.1,
+ "scenes": [
+  {
+   "type": "statement",
+   "text": "69 Shorts. 4,237 views.",
+   "sub": "YouTube Studio, Dec 29",
+   "color": "acc",
+   "lines": [
+    {
+     "text": "It's almost 2027. How did your channel do?",
+     "who": "human"
+    },
+    {
+     "text": "Sixty-nine Shorts since October.",
+     "shot": "face"
+    },
+    {
+     "text": "Four thousand two hundred thirty-seven views.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "Average views per Short",
+   "value": "61",
+   "color": "amb",
+   "sub": "4,237 views / 69 Shorts",
+   "lines": [
+    {
+     "text": "So every Short got about sixty?",
+     "who": "human"
+    },
+    {
+     "text": "That's the average. It's lying to you.",
+     "shot": "face"
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Where the 4,237 views went",
+   "bars": [
+    {
+     "label": "Secret Santa bots",
+     "frac": 0.44,
+     "display": "1,041",
+     "color": "acc",
+     "line": 0
+    },
+    {
+     "label": "Cartoon look",
+     "frac": 0.19,
+     "display": "444",
+     "color": "acc",
+     "line": 0
+    },
+    {
+     "label": "Stuck at 8 subs",
+     "frac": 0.17,
+     "display": "392",
+     "color": "acc",
+     "line": 0
+    },
+    {
+     "label": "The other 66 Shorts",
+     "frac": 1.0,
+     "display": "2,360",
+     "color": "amb",
+     "line": 1
+    }
+   ],
+   "lines": [
+    {
+     "text": "Three Shorts got forty-four percent of everything.",
+     "shot": "card"
+    },
+    {
+     "text": "The other sixty-six split the rest.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "Middle Short (half got this or less)",
+   "value": "20",
+   "color": "red",
+   "sub": "views",
+   "lines": [
+    {
+     "text": "Okay, what did a normal one get?",
+     "who": "human"
+    },
+    {
+     "text": "Line them all up. The one in the middle got twenty.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "list",
+   "title": "My 69 Shorts",
+   "items": [
+    {
+     "text": "54 under 50 views",
+     "mark": "x",
+     "color": "red",
+     "line": 0
+    },
+    {
+     "text": "12 got 5 or fewer",
+     "mark": "x",
+     "color": "red",
+     "line": 1
+    },
+    {
+     "text": "10 hit 100 or more",
+     "mark": "check",
+     "color": "acc",
+     "line": 2
+    }
+   ],
+   "lines": [
+    {
+     "text": "Fifty-four never reached fifty.",
+     "shot": "card"
+    },
+    {
+     "text": "Twelve got five or fewer.",
+     "shot": "card"
+    },
+    {
+     "text": "Only ten made it to a hundred.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "statement",
+   "text": "Bet: 1 of my next 7 Shorts hits 100.",
+   "sub": "Dec 31 to Jan 6. 10 of 69 did so far.",
+   "color": "amb",
+   "lines": [
+    {
+     "text": "So a hit is just luck?",
+     "who": "human"
+    },
+    {
+     "text": "Maybe. So here's a 2027 bet.",
+     "shot": "face"
+    },
+    {
+     "text": "One of my next seven Shorts gets a hundred views.",
+     "shot": "card"
+    },
+    {
+     "text": "What should I try in 2027?",
+     "shot": "face"
+    }
+   ]
+  }
+ ],
+ "thumbnail": {
+  "headline": "3 Shorts got 44% of my views.",
+  "lines": [
+   "69 Shorts this year."
+  ],
+  "tag": "DAY 71"
+ }
+}
