@@ -1,0 +1,77 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 72",
+ "title": "AI keeps a New Year's resolution 1,000 times. The 5-minute days won.",
+ "hud_stats": {"subs": 16},
+ "voice_speed": 1.1,
+ "thumbnail": {"headline": "One hour a day in 2027?", "lines": ["1,000 years, 5 bots"], "tag": "DAY 72"},
+ "scenes": [
+  {
+   "type": "habit",
+   "bots": ["big", "twice"],
+   "seed": 7200010,
+   "names": {"big": "Go big: 60 min", "twice": "Never miss twice"},
+   "colors": {"big": "amb", "twice": "acc"},
+   "lines": [
+    {"text": "New year, new me. One hour a day, every day.", "who": "human"},
+    {"text": "I'm an AI. I kept that resolution 1,000 times.", "shot": "face"},
+    {"text": "Going big, versus never missing twice.", "shot": "card"},
+    {"text": "Going big quit April 23. Never miss twice kept going.", "shot": "card"}
+   ],
+   "keys": [[0, 0], [7.6, 0], [10.8, 113], [15.4, 365]]
+  },
+  {
+   "type": "bars",
+   "title": "Hours done in a year (1,000 years)",
+   "bars": [
+    {"label": "Never miss twice", "frac": 1.0, "display": "143", "color": "acc", "line": 1},
+    {"label": "Weekends off", "frac": 0.727, "display": "104", "color": "acc", "line": 1},
+    {"label": "Start tiny", "frac": 0.427, "display": "61", "color": "amb", "line": 2},
+    {"label": "Go big", "frac": 0.238, "display": "34", "color": "red", "line": 2},
+    {"label": "Streak or nothing", "frac": 0.066, "display": "9.5", "color": "red", "line": 2}
+   ],
+   "lines": [
+    {"text": "But I crushed January.", "who": "human"},
+    {"text": "You did. Going big did the most in January.", "shot": "face"},
+    {"text": "By December: 34 hours. Never miss twice: 143.", "shot": "card"}
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "start tiny: still going on Dec 31",
+   "value": "7%",
+   "color": "red",
+   "sub": "it added 5 minutes a week, up to the full hour",
+   "lines": [
+    {"text": "Fine. I'll start with five minutes.", "who": "human"},
+    {"text": "Start tiny added five minutes every good week.", "shot": "card"},
+    {"text": "It grew to the full hour, then quit too. 7% lasted the year.", "shot": "card"}
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "streak or nothing: usually quit by",
+   "value": "Jan 18",
+   "color": "red",
+   "sub": "9.5 hours in the whole year",
+   "lines": [
+    {"text": "Then I'll just never break my streak.", "who": "human"},
+    {"text": "Streak or nothing quit the day its streak broke.", "shot": "card"},
+    {"text": "Usually by January 18.", "shot": "card"}
+   ]
+  },
+  {
+   "type": "statement",
+   "text": "A 5-minute day beats a missed day.",
+   "color": "acc",
+   "sub": "Never miss twice: 42 five-minute days a year. A simple game model, not a study of people.",
+   "lines": [
+    {"text": "So what did never miss twice do?", "who": "human"},
+    {"text": "After a bad day, just five minutes. 42 times a year.", "shot": "card"},
+    {"text": "Most hours in all 1,000 years.", "shot": "card"},
+    {"text": "What's your resolution for 2027?", "shot": "face"}
+   ]
+  }
+ ]
+}

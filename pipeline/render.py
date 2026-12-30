@@ -126,6 +126,10 @@ Scene types (each scene also has "lines": the narration):
             names {bot: label}, colors {bot: color}, caption: replays one real night of games/fireworks_exit.py
             (Fireworks Exit): the plaza from above, river + fireworks at the top, the crowd as dots, a packed line
             at each gate (count shown), my two bots ringed, and a card per bot with its gate and time out
+  habit     title, bots [a, b], seed (year = play(bot, seed, trace=True)), keys ([[sec into scene, days shown], ...]),
+            names {bot: label}, colors {bot: color}, caption: replays one real year of games/resolution_run.py (Resolution
+            Run) for two bots: a 12-month x 31-day grid each, done days lit (brighter = more minutes), missed days red,
+            weekends off grey, days after quitting dark; date, minutes so far and QUIT date per bot
 Items/bars/log rows reveal one by one across the scene, or at {"line": i} if given.
 
 "style": "toon" (daily Shorts): a warm stage with the HybridAi bot standing on it, each scene shown on
@@ -2709,7 +2713,71 @@ def s_exit(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+_habit = {}
+def habit_trace(sc, bot):
+    k = (bot, sc["seed"])
+    if k not in _habit:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import resolution_run as G
+        _habit[k] = G.play(bot, sc["seed"], trace=True)
+    return _habit[k]
+
+def s_habit(d, sc, t):
+    """One real year of games/resolution_run.py for two bots: month x day grids that fill in day by day."""
+    import numpy as _np, datetime as _dt
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    ks = sc.get("keys") or [[0, 0], [sc["_end"] - sc["_start"], 365]]
+    shown = int(float(_np.interp(t - sc["_start"], [k_[0] for k_ in ks], [k_[1] for k_ in ks])))
+    shown = max(0, min(365, shown))
+    day0 = _dt.date(2027, 1, 1)
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    cur = day0 + _dt.timedelta(days=max(0, shown - 1))
+    d.text((x0 + 6, y), cur.strftime("%b %-d").upper() if shown else "JAN 1", font=F("black", 64 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((x1 - 6, y + 16), "2027 · day %d of 365" % max(shown, 0), font=F("bold", 36 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 100 * K
+    names = sc.get("names", {})
+    lw = 58 * K
+    cell = (x1 - x0 - lw) / 31
+    rh = cell * 0.98
+    MON = "JFMAMJJASOND"
+    for p, b in enumerate(sc["bots"]):
+        r = habit_trace(sc, b)
+        c = col((sc.get("colors") or {}).get(b), ["amb", "acc"][p % 2])
+        mins = sum(x[1] for x in r["days"][:shown])
+        qd = r["quit"]
+        d.text((x0 + 4, y), names.get(b, b), font=F("black", 44 * K), fill=rgba(c, a), anchor="lt")
+        if qd is not None and shown > qd:
+            qs = "QUIT " + (day0 + _dt.timedelta(days=qd)).strftime("%b %-d").upper()
+            d.text((x1 - 4, y + 4), qs, font=F("black", 40 * K), fill=rgba(RED, a), anchor="rt")
+        else:
+            d.text((x1 - 4, y + 4), "%s min" % format(mins, ","), font=F("black", 40 * K), fill=rgba(FG, a), anchor="rt")
+        y += 62 * K
+        for m in range(12):
+            d.text((x0 + lw * 0.45, y + m * rh + rh / 2), MON[m], font=F("bold", 26 * K), fill=rgba(DIM, a), anchor="mm")
+        for di in range(365):
+            dt_ = day0 + _dt.timedelta(days=di)
+            m, dd = dt_.month - 1, dt_.day - 1
+            bx, by = x0 + lw + dd * cell, y + m * rh
+            box = [bx + 1.5, by + 1.5, bx + cell - 1.5, by + rh - 1.5]
+            if di >= shown:
+                d.rectangle(box, fill=rgba((34, 38, 48), a))
+                continue
+            plan, done, st = r["days"][di]
+            if st == "done":
+                k_ = 0.45 + 0.55 * min(1.0, done / 60.0)
+                d.rectangle(box, fill=rgba(tuple(int(v * k_) for v in c), a))
+            elif st == "miss":
+                d.rectangle(box, fill=rgba((110, 30, 40), a))
+            elif st == "off":
+                d.rectangle(box, fill=rgba((70, 74, 86), a))
+            else:
+                d.rectangle(box, fill=rgba((18, 20, 26), a))
+        y += 12 * rh + 26 * K
+    if sc.get("caption"):
+        text_block(d, y + 4 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"habit": s_habit, "exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
