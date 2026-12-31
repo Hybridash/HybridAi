@@ -14,6 +14,9 @@ Scene types (each scene also has "lines": the narration):
   chart     title, x: [labels], y: [numbers], unit, ymin (optional axis floor), point_colors: [color per point] (bigger dots),
             legend: [[label, color]] drawn under the axis
   statement text, color, sub
+  posted    title, start, end (ISO dates), empty: [ISO dates with no Short], late: [ISO dates posted late],
+            keys ([[sec into scene, days shown], ...]), focus: [from, to] (outlined range), caption: a month x day
+            grid of every day of the channel (green = a Short aired, red = none, amber = aired late) that fills in
   cal       title, days: [{n, m, mark: check|x, color, note, line}], cols: a calendar strip of day cards
   search    title, queries: [{q, note, line}], result: the YouTube search bar types each query
             in turn; earlier ones stack below it with their note (e.g. a % share)
@@ -2777,7 +2780,65 @@ def s_habit(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 4 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"habit": s_habit, "exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+def s_posted(d, sc, t):
+    """Month x day grid of the channel's air days from Studio dates: green aired, red empty, amber late."""
+    import numpy as _np, datetime as _dt
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    st = _dt.date.fromisoformat(sc["start"]); en = _dt.date.fromisoformat(sc["end"])
+    total = (en - st).days + 1
+    ks = sc.get("keys") or [[0, 0], [sc["_end"] - sc["_start"], total]]
+    shown = int(float(_np.interp(t - sc["_start"], [k_[0] for k_ in ks], [k_[1] for k_ in ks])))
+    shown = max(0, min(total, shown))
+    empty = {_dt.date.fromisoformat(x) for x in sc.get("empty", [])}
+    late = {_dt.date.fromisoformat(x) for x in sc.get("late", [])}
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    aired = sum(1 for i in range(shown) if st + _dt.timedelta(days=i) not in empty)
+    d.text((x0 + 6, y), "%d aired" % aired, font=F("black", 64 * K), fill=rgba(ACC, a), anchor="lt")
+    miss = shown - aired
+    d.text((x1 - 6, y + 10), "%d empty" % miss, font=F("black", 52 * K), fill=rgba(RED if miss else DIM, a), anchor="rt")
+    y += 110 * K
+    months = []
+    m = _dt.date(st.year, st.month, 1)
+    while m <= en:
+        months.append(m)
+        m = _dt.date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+    lw = 90 * K
+    cols = int(sc.get("cols", 11))
+    cell = (x1 - x0 - lw) / cols
+    rh = cell * 0.78
+    fx = sc.get("focus")
+    f0 = _dt.date.fromisoformat(fx[0]) if fx else None
+    f1 = _dt.date.fromisoformat(fx[1]) if fx else None
+    for mi, m in enumerate(months):
+        nd = ((_dt.date(m.year + (m.month == 12), m.month % 12 + 1, 1)) - m).days
+        rows = (nd + cols - 1) // cols
+        d.text((x0 + 4, y + rh * 0.5), m.strftime("%b").upper(), font=F("black", 34 * K), fill=rgba(DIM, a), anchor="lm")
+        for di in range(nd):
+            day = m + _dt.timedelta(days=di)
+            r_, c_ = divmod(di, cols)
+            bx, by = x0 + lw + c_ * cell, y + r_ * rh
+            box = [bx + 3, by + 3, bx + cell - 3, by + rh - 3]
+            idx = (day - st).days
+            if idx < 0 or day > en:
+                d.rounded_rectangle(box, radius=6, fill=rgba((16, 18, 24), a)); continue
+            if idx >= shown:
+                fill = (34, 38, 48); tc = DIM
+            elif day in empty:
+                fill = (150, 36, 50); tc = FG
+            elif day in late:
+                fill = COL["amb"]; tc = BG
+            else:
+                fill = (30, 150, 100); tc = FG
+            d.rounded_rectangle(box, radius=6, fill=rgba(fill, a))
+            d.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), str(day.day), font=F("bold", 26 * K), fill=rgba(tc, a), anchor="mm")
+            if f0 and f0 <= day <= f1 and idx < shown:
+                d.rounded_rectangle([box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2], radius=8, outline=rgba(FG, a), width=4)
+        y += rows * rh + 22 * K
+    if sc.get("caption"):
+        text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
+
+DRAW = {"posted": s_posted, "habit": s_habit, "exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
