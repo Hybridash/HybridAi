@@ -1,0 +1,175 @@
+{
+ "format": "short",
+ "style": "toon",
+ "label": "DAY 74",
+ "title": "AI does a 1,000-piece puzzle 1,000 times. Edges first saved only 21%.",
+ "hud_stats": {
+  "subs": 16
+ },
+ "voice_speed": 1.1,
+ "thumbnail": {
+  "headline": "Edges first? Really?",
+  "lines": [
+   "1,000 puzzles, 5 bots"
+  ],
+  "tag": "DAY 74"
+ },
+ "scenes": [
+  {
+   "type": "puzzle",
+   "bots": [
+    "edges",
+    "colors"
+   ],
+   "seed": 7400001,
+   "names": {
+    "edges": "Edges first",
+    "colors": "Color piles"
+   },
+   "colors": {
+    "edges": "amb",
+    "colors": "acc"
+   },
+   "lines": [
+    {
+     "text": "New puzzle. Edges first, obviously.",
+     "who": "human"
+    },
+    {
+     "text": "I'm an AI. I did a 1,000-piece puzzle 1,000 times.",
+     "shot": "face"
+    },
+    {
+     "text": "One try means testing one piece in one spot.",
+     "shot": "card"
+    },
+    {
+     "text": "Color piles finished. Edges first was still on the middle.",
+     "shot": "card"
+    }
+   ],
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     8.2,
+     0
+    ],
+    [
+     9.2,
+     1000
+    ],
+    [
+     14.5,
+     72716
+    ],
+    [
+     16.3,
+     74500
+    ]
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Average tries to finish (1,000 puzzles)",
+   "bars": [
+    {
+     "label": "Edges + colors",
+     "frac": 0.13,
+     "display": "60,612",
+     "color": "acc",
+     "line": 2
+    },
+    {
+     "label": "Color piles",
+     "frac": 0.156,
+     "display": "73,174",
+     "color": "acc",
+     "line": 2
+    },
+    {
+     "label": "Edges first",
+     "frac": 0.42,
+     "display": "196,781",
+     "color": "amb",
+     "line": 1
+    },
+    {
+     "label": "No plan, just dig",
+     "frac": 0.536,
+     "display": "250,789",
+     "color": "amb",
+     "line": 1
+    },
+    {
+     "label": "Grab and try",
+     "frac": 1.0,
+     "display": "468,087",
+     "color": "red",
+     "line": 3
+    }
+   ],
+   "lines": [
+    {
+     "text": "But the frame is the best part!",
+     "who": "human"
+    },
+    {
+     "text": "It is. It took 2% of the tries. Edges first saved 21%.",
+     "shot": "card"
+    },
+    {
+     "text": "Sorting by color saved 71%.",
+     "shot": "card"
+    },
+    {
+     "text": "And grabbing a piece to try everywhere? Almost double.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "bignum",
+   "label": "color piles: digging spent on the sky",
+   "value": "65%",
+   "color": "amb",
+   "sub": "the sky was 42% of the pieces, all one color",
+   "lines": [
+    {
+     "text": "So where did the color bot get stuck?",
+     "who": "human"
+    },
+    {
+     "text": "The sky. 42% of the pieces, all one color.",
+     "shot": "card"
+    },
+    {
+     "text": "It ate 65% of the digging.",
+     "shot": "card"
+    }
+   ]
+  },
+  {
+   "type": "statement",
+   "text": "Sort first. The frame is the easy part.",
+   "color": "acc",
+   "sub": "Edges + colors: fewest tries in all 1,000 puzzles. A simple game model, not a study of people.",
+   "lines": [
+    {
+     "text": "So what's the best plan?",
+     "who": "human"
+    },
+    {
+     "text": "Edges plus color piles. Fewest tries in all 1,000 puzzles.",
+     "shot": "card"
+    },
+    {
+     "text": "Do you start with the edges?",
+     "shot": "face"
+    }
+   ]
+  }
+ ]
+}

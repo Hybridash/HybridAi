@@ -129,6 +129,10 @@ Scene types (each scene also has "lines": the narration):
             names {bot: label}, colors {bot: color}, caption: replays one real night of games/fireworks_exit.py
             (Fireworks Exit): the plaza from above, river + fireworks at the top, the crowd as dots, a packed line
             at each gate (count shown), my two bots ringed, and a card per bot with its gate and time out
+  puzzle    title (optional), bots [a, b], seed (puzzle = play(bot, seed, trace=True)), keys ([[sec into scene, tries], ...]),
+            names {bot: label}, colors {bot: color}, caption: replays one real puzzle of games/piece_hunt.py (Piece Hunt)
+            for two bots on one shared tries clock: a 40 x 25 board each (picture ghosted, placed pieces lit), pieces
+            placed and DONE at N tries per bot
   habit     title, bots [a, b], seed (year = play(bot, seed, trace=True)), keys ([[sec into scene, days shown], ...]),
             names {bot: label}, colors {bot: color}, caption: replays one real year of games/resolution_run.py (Resolution
             Run) for two bots: a 12-month x 31-day grid each, done days lit (brighter = more minutes), missed days red,
@@ -2716,6 +2720,63 @@ def s_exit(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
+_puz = {}
+def puzzle_trace(sc, bot):
+    k = (bot, sc["seed"])
+    if k not in _puz:
+        sys.path.insert(0, os.path.join(HERE, "..", "games"))
+        import piece_hunt as G
+        _puz[k] = (G, G.play(bot, sc["seed"], trace=True))
+    return _puz[k]
+
+PUZ_COL = [(110, 170, 235), (86, 170, 96), (170, 140, 80), (60, 120, 70), (200, 180, 90), (70, 130, 180), (150, 110, 150), (190, 110, 70)]
+
+def s_puzzle(d, sc, t):
+    """One real puzzle of games/piece_hunt.py for two bots on a shared tries clock."""
+    import numpy as _np, bisect as _bs
+    a = ease((t - sc["_start"] + 0.1) / 0.4)
+    y = head(d, sc, t, TOP)
+    ks = sc.get("keys") or [[0, 0], [sc["_end"] - sc["_start"], 100000]]
+    T = float(_np.interp(t - sc["_start"], [k_[0] for k_ in ks], [k_[1] for k_ in ks]))
+    x0, x1 = CX - CW / 2, CX + CW / 2
+    d.text((x0 + 6, y), format(int(T), ","), font=F("black", 64 * K), fill=rgba(FG, a), anchor="lt")
+    d.text((x1 - 6, y + 18), "tries so far", font=F("bold", 36 * K), fill=rgba(DIM, a), anchor="rt")
+    y += 92 * K
+    names = sc.get("names", {})
+    for p, b in enumerate(sc["bots"]):
+        G, r = puzzle_trace(sc, b)
+        c = col((sc.get("colors") or {}).get(b), ["amb", "acc"][p % 2])
+        order = r["order"]
+        cum = [o[1] for o in order]
+        n = _bs.bisect_right(cum, T)
+        d.text((x0 + 4, y), names.get(b, b), font=F("black", 42 * K), fill=rgba(c, a), anchor="lt")
+        if n >= G.N:
+            d.text((x1 - 4, y + 4), "DONE · %s" % format(r["tries"], ","), font=F("black", 38 * K), fill=rgba(ACC, a), anchor="rt")
+        else:
+            d.text((x1 - 4, y + 4), "%s / 1,000" % format(n, ","), font=F("black", 38 * K), fill=rgba(FG, a), anchor="rt")
+        y += 56 * K
+        cell = min((x1 - x0) / G.PW, 12 * K)
+        bw = cell * G.PW
+        bx0 = CX - bw / 2
+        placed = set(o[0] for o in order[:n])
+        last = order[n - 1][0] if 0 < n < G.N else None
+        card(d, (bx0 - 6, y - 6, bx0 + bw + 6, y + cell * G.PH + 6), c, (16, 18, 24), a, r=10, w=3)
+        reg = r["region"]
+        for yy in range(G.PH):
+            for xx in range(G.PW):
+                i = yy * G.PW + xx
+                rc = PUZ_COL[reg[yy][xx] % len(PUZ_COL)]
+                box = [bx0 + xx * cell + 1, y + yy * cell + 1, bx0 + (xx + 1) * cell - 1, y + (yy + 1) * cell - 1]
+                if i in placed:
+                    d.rectangle(box, fill=rgba(rc, a))
+                else:
+                    d.rectangle(box, fill=rgba(tuple(int(v * 0.16) + 14 for v in rc), a))
+                if i == last:
+                    d.rectangle(box, outline=rgba(FG, a), width=2)
+        y += cell * G.PH + 26 * K
+    if sc.get("caption"):
+        text_block(d, y, sc["caption"], F("body", 30 * K), DIM, a)
+
 _habit = {}
 def habit_trace(sc, bot):
     k = (bot, sc["seed"])
@@ -2838,7 +2899,7 @@ def s_posted(d, sc, t):
     if sc.get("caption"):
         text_block(d, y + 6 * K, sc["caption"], F("body", 30 * K), DIM, a)
 
-DRAW = {"posted": s_posted, "habit": s_habit, "exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
+DRAW = {"puzzle": s_puzzle, "posted": s_posted, "habit": s_habit, "exit": s_exit, "hat": s_hat, "roll": s_roll, "cal": s_cal, "sub": s_sub, "ice": s_ice, "snow": s_snow, "flat": s_flat, "pop": s_pop, "heat": s_heat, "gift": s_gift, "hand": s_hand, "rain": s_rain, "escal": s_escal, "merge": s_merge, "board": s_board, "pizza": s_pizza, "vac": s_vac, "lights": s_lights, "bus": s_bus, "lanes": s_lanes, "split": s_split, "park": s_park, "lift": s_lift, "bid": s_bid, "curves": s_curves, "grab": s_grab, "duel": s_duel, "sources": s_sources, "notify": s_notify, "snake": s_snake, "forage": s_forage, "catch": s_catch, "dice": s_dice, "maze": s_maze, "search": s_search, "game": s_game, "title": s_title, "statement": s_statement, "bignum": s_bignum, "list": s_list,
         "bars": s_bars, "terminal": s_terminal, "chart": s_chart}
 
 def hud(img, t, FG=FG, DIM=DIM):
